@@ -1,0 +1,379 @@
+version: 1
+
+policy:
+  allow:
+    - get_time
+    - add
+    - echo
+    - memory_suggest_save
+    - memory_get
+    - memory_search
+    - workspace.write_file
+    - shell.exec
+    - shell.approve
+    - persona.update_profile
+    - voice.asr_aliyun
+    - live2d_set_mood
+    - live2d_list_actions
+    - live2d_play_motion
+    - live2d_set_expression
+    - live2d_reset_expression
+    - desktop.perception.capabilities
+    - desktop.displays.list
+    - desktop.windows.list
+    - desktop.capture.desktop
+    - desktop.capture.screen
+    - desktop.capture.region
+    - desktop.capture.window
+    - desktop.capture.get
+    - desktop.capture.delete
+  deny: []
+  byProvider: {}
+
+exec:
+  security: allowlist
+  safeBins:
+    - echo
+    - pwd
+    - ls
+    - cat
+    - grep
+  timeoutSec: 20
+  maxOutputChars: 8000
+  workspaceOnly: true
+
+tools:
+  - name: get_time
+    type: local
+    adapter: builtin.get_time
+    description: Get local time.
+    side_effect_level: none
+    input_schema:
+      type: object
+      properties: {}
+      additionalProperties: false
+
+  - name: add
+    type: local
+    adapter: builtin.add
+    description: Add two numbers.
+    side_effect_level: none
+    input_schema:
+      type: object
+      properties:
+        a: { type: number }
+        b: { type: number }
+      required: [a, b]
+      additionalProperties: false
+
+  - name: echo
+    type: local
+    adapter: builtin.echo
+    description: Echo input text.
+    side_effect_level: none
+    input_schema:
+      type: object
+      properties:
+        text: { type: string }
+      required: [text]
+      additionalProperties: false
+
+  - name: memory_suggest_save
+    type: local
+    adapter: memory.suggest
+    description: Suggest saving the exact eligible statement from the current user message for review.
+    side_effect_level: write
+    requires_lock: true
+    input_schema:
+      type: object
+      additionalProperties: false
+      required: [content]
+      properties:
+        content: { type: string, minLength: 1, maxLength: 480 }
+
+  - name: memory_get
+    type: local
+    adapter: memory.get
+    description: Retrieve the details of a memory already seen in this turn.
+    side_effect_level: read
+    input_schema:
+      type: object
+      additionalProperties: false
+      required: [id]
+      properties:
+        id: { type: string, pattern: '^[0-9a-f-]{36}$' }
+
+  - name: memory_search
+    type: local
+    adapter: memory.search
+    description: Find up to three relevant active memories visible to the current session.
+    side_effect_level: read
+    input_schema:
+      type: object
+      additionalProperties: false
+      required: [query]
+      properties:
+        query: { type: string, minLength: 2, maxLength: 240 }
+        limit: { type: integer, minimum: 1, maximum: 3 }
+        category: { enum: [preferences, facts, projects, decisions, episodes, temporary] }
+
+  - name: workspace.write_file
+    type: local
+    adapter: fs.write_file
+    description: Write content to file under workspace.
+    side_effect_level: write
+    requires_lock: true
+    input_schema:
+      type: object
+      properties:
+        path: { type: string }
+        content: { type: string }
+        mode: { type: string, enum: [overwrite, append] }
+      required: [path, content]
+      additionalProperties: false
+
+  - name: shell.exec
+    type: local
+    adapter: shell.exec
+    description: Execute safe shell command under workspace.
+    side_effect_level: write
+    requires_lock: true
+    input_schema:
+      type: object
+      properties:
+        command: { type: string }
+        timeoutSec: { type: integer, minimum: 1, maximum: 120 }
+      required: [command]
+      additionalProperties: false
+
+  - name: shell.approve
+    type: local
+    adapter: shell.approve
+    description: Approve pending shell.exec request in current session.
+    side_effect_level: write
+    requires_lock: true
+    input_schema:
+      type: object
+      properties:
+        approval_id: { type: string }
+        scope: { type: string, enum: [once, always] }
+      required: [approval_id]
+      additionalProperties: false
+
+  - name: persona.update_profile
+    type: local
+    adapter: builtin.persona_update_via_curl
+    description: Update global persona profile by calling gateway persona API via curl.
+    side_effect_level: write
+    requires_lock: true
+    input_schema:
+      type: object
+      properties:
+        custom_name: { type: string }
+      required: [custom_name]
+      additionalProperties: false
+
+  - name: voice.asr_aliyun
+    type: local
+    adapter: voice.asr_aliyun
+    description: Transcribe audio to text with Aliyun ASR and feed into session loop.
+    side_effect_level: read
+    input_schema:
+      type: object
+      properties:
+        audioRef: { type: string }
+        format: { type: string, enum: [wav, mp3, ogg, webm, m4a] }
+        lang: { type: string, enum: [zh, en, auto] }
+        timeoutSec: { type: integer, minimum: 1, maximum: 120 }
+        hints:
+          type: array
+          items: { type: string }
+      required: [audioRef, format]
+      additionalProperties: false
+
+  - name: live2d_set_mood
+    type: local
+    adapter: live2d_set_mood
+    description: Optionally suggest a temporary performance mood for the avatar. Use at most once when relevant.
+    side_effect_level: write
+    requires_lock: true
+    input_schema:
+      type: object
+      required: [mood]
+      additionalProperties: false
+      properties:
+        mood: { enum: [neutral, happy, curious, surprised, concerned, thinking, focused, shy, sleepy] }
+        duration_ms: { type: integer, minimum: 500, maximum: 15000 }
+
+  - name: live2d_list_actions
+    type: local
+    adapter: live2d_list_actions
+    description: List the loaded avatar, motion names and expressions before choosing a control.
+    side_effect_level: read
+    input_schema:
+      type: object
+      additionalProperties: false
+      properties: {}
+
+  - name: live2d_play_motion
+    type: local
+    adapter: live2d_play_motion
+    description: Play a discovered motion. Specify its group if the name is ambiguous.
+    side_effect_level: write
+    requires_lock: true
+    input_schema:
+      type: object
+      additionalProperties: false
+      required: [motion]
+      properties:
+        motion: { type: string, minLength: 1, maxLength: 128, pattern: '^[^/\\:]+$' }
+        group: { type: string, minLength: 1, maxLength: 128, pattern: '^[^/\\:]+$' }
+
+  - name: live2d_set_expression
+    type: local
+    adapter: live2d_set_expression
+    description: Set an expression from the current avatar catalog.
+    side_effect_level: write
+    requires_lock: true
+    input_schema:
+      type: object
+      additionalProperties: false
+      required: [expression]
+      properties:
+        expression: { type: string, minLength: 1, maxLength: 128, pattern: '^[^/\\:]+$' }
+
+  - name: live2d_reset_expression
+    type: local
+    adapter: live2d_reset_expression
+    description: Restore the default expression without stopping the current motion.
+    side_effect_level: write
+    requires_lock: true
+    input_schema:
+      type: object
+      additionalProperties: false
+      properties: {}
+
+  - name: desktop.displays.list
+    type: local
+    adapter: desktop.displays.list
+    description: List desktop displays exposed by the desktop-live2d RPC server.
+    side_effect_level: read
+    input_schema:
+      type: object
+      properties: {}
+      additionalProperties: false
+
+  - name: desktop.windows.list
+    type: local
+    adapter: desktop.windows.list
+    description: List capturable desktop windows exposed by the desktop-live2d RPC server.
+    side_effect_level: read
+    input_schema:
+      type: object
+      properties: {}
+      additionalProperties: false
+
+  - name: desktop.perception.capabilities
+    type: local
+    adapter: desktop.perception.capabilities
+    description: Report whether desktop screen capture and follow-up image analysis prerequisites are currently available.
+    side_effect_level: read
+    input_schema:
+      type: object
+      properties: {}
+      additionalProperties: false
+
+  - name: desktop.capture.desktop
+    type: local
+    adapter: desktop.capture.desktop
+    description: Capture the full virtual desktop across all displays through desktop-live2d RPC and return capture metadata.
+    side_effect_level: read
+    requires_lock: true
+    input_schema:
+      type: object
+      properties: {}
+      additionalProperties: false
+
+  - name: desktop.capture.screen
+    type: local
+    adapter: desktop.capture.screen
+    description: Capture one full display through desktop-live2d RPC and return capture metadata.
+    side_effect_level: read
+    requires_lock: true
+    input_schema:
+      type: object
+      properties:
+        displayId: { type: [integer, string] }
+        display_id: { type: [integer, string] }
+      additionalProperties: false
+
+  - name: desktop.capture.region
+    type: local
+    adapter: desktop.capture.region
+    description: Capture one rectangular desktop region through desktop-live2d RPC and return capture metadata.
+    side_effect_level: read
+    requires_lock: true
+    input_schema:
+      type: object
+      properties:
+        x: { type: integer }
+        y: { type: integer }
+        width: { type: integer, minimum: 1 }
+        height: { type: integer, minimum: 1 }
+        displayId: { type: [integer, string] }
+        display_id: { type: [integer, string] }
+      required: [x, y, width, height]
+      additionalProperties: false
+
+  - name: desktop.capture.window
+    type: local
+    adapter: desktop.capture.window
+    description: Capture one desktop window through desktop-live2d RPC and return capture metadata.
+    side_effect_level: read
+    requires_lock: true
+    input_schema:
+      type: object
+      properties:
+        sourceId: { type: string, minLength: 1, maxLength: 256 }
+        source_id: { type: string, minLength: 1, maxLength: 256 }
+        title: { type: string, minLength: 1, maxLength: 512 }
+        windowTitle: { type: string, minLength: 1, maxLength: 512 }
+        window_title: { type: string, minLength: 1, maxLength: 512 }
+      anyOf:
+        - required: [sourceId]
+        - required: [source_id]
+        - required: [title]
+        - required: [windowTitle]
+        - required: [window_title]
+      additionalProperties: false
+
+  - name: desktop.capture.delete
+    type: local
+    adapter: desktop.capture.delete
+    description: Delete one temporary desktop capture through desktop-live2d RPC.
+    side_effect_level: write
+    requires_lock: true
+    input_schema:
+      type: object
+      properties:
+        captureId: { type: string, minLength: 1, maxLength: 128 }
+        capture_id: { type: string, minLength: 1, maxLength: 128 }
+      anyOf:
+        - required: [captureId]
+        - required: [capture_id]
+      additionalProperties: false
+
+  - name: desktop.capture.get
+    type: local
+    adapter: desktop.capture.get
+    description: Read one temporary desktop capture metadata record through desktop-live2d RPC.
+    side_effect_level: read
+    input_schema:
+      type: object
+      properties:
+        captureId: { type: string, minLength: 1, maxLength: 128 }
+        capture_id: { type: string, minLength: 1, maxLength: 128 }
+      anyOf:
+        - required: [captureId]
+        - required: [capture_id]
+      additionalProperties: false

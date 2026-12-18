@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <link rel="icon" href="/assets/yachiyo.svg" type="image/svg+xml">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>月见八千代  月見 るなみ ヤチヨ</title>
+  <link rel="stylesheet" href="/system.css" />
+  <link rel="stylesheet" href="/chat.css" />
+</head>
+<body class="chat-page">
+  <dialog id="delete-session-dialog" aria-labelledby="delete-session-title">
+    <h3 id="delete-session-title">删除这段对话？</h3>
+    <p id="delete-session-description"></p>
+    <p role="alert" hidden></p>
+    <footer>
+      <button class="btn" type="button" autofocus>取消</button>
+      <button class="btn danger" type="button">删除对话</button>
+    </footer>
+  </dialog>
+  <div class="app-shell">
+    <aside id="sidebar" class="sidebar">
+      <div class="sidebar-top">
+        <div class="brand"><img src="/assets/yachiyo.png" alt="" width="34" height="34">Yachiyo Luna</div>
+        <button id="newSessionBtn" class="btn btn-primary">＋　新对话</button>
+      </div>
+      <div class="session-title">最近对话</div>
+      <div id="sessionList" class="session-list"></div>
+      <nav class="sidebar-footer">
+        <a class="config-link" href="/usage.html"><svg viewBox="0 0 24 24"><path d="M4 4v16h16m-12-4v-4m5 4V6m5 10V9"/></svg>用量统计</a>
+        <a class="config-link" href="/agent.html"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="m8 12 3 3 5-6"/></svg>任务中心</a>
+        <a class="config-link" href="/config-v2.html"><svg viewBox="0 0 24 24"><path d="M3 7h4m6 0h8M3 17h8m6 0h4"/><circle cx="10" cy="7" r="3"/><circle cx="14" cy="17" r="3"/></svg>设置</a>
+        <details class="persona-panel">
+          <summary class="persona-title">更多选项</summary>
+          <div class="sidebar-options">
+            <a href="/onboarding.html?force=1" target="_blank" rel="noreferrer">首次设置</a>
+            <label for="personaCustomName">希望八千代怎么称呼你？</label>
+            <input id="personaCustomName" class="persona-input" type="text" placeholder="自定义称呼" />
+            <button id="savePersonaBtn" class="btn">保存称呼</button>
+            <div id="personaHint" class="persona-hint"></div>
+            <button id="debugPanelToggleBtn" class="btn" type="button">调试</button>
+            <span id="versionTag" class="version-tag">分支未知</span>
+          </div>
+        </details>
+      </nav>
+    </aside>
+
+    <button class="sidebar-mask" aria-label="关闭侧栏"></button>
+    <main class="chat-main">
+      <header class="chat-header">
+        <button id="menuBtn" class="btn btn-ghost menu-btn" title="显示或隐藏侧栏">☰</button>
+        <div class="chat-header-main">
+          <div id="activeSessionName" class="session-name">新对话</div>
+          <div id="runtimeStatus" class="runtime-status">待命</div>
+        </div>
+        <div class="session-permission-wrap">
+          <label for="sessionPermissionSelect" class="session-permission-label">会话权限</label>
+          <select aria-label="会话权限" id="sessionPermissionSelect" class="session-permission-select">
+            <option value="low">低</option>
+            <option value="medium">中</option>
+            <option value="high">高</option>
+          </select>
+        </div>
+        <div class="theme-wrap">
+          <label for="themeSelect" class="session-permission-label">主题</label>
+          <select aria-label="主题" id="themeSelect" class="session-permission-select theme-select">
+            <option value="auto">跟随系统</option>
+            <option value="light">浅色</option>
+            <option value="dark">深色</option>
+          </select>
+        </div>
+      </header>
+
+      <template id="welcome">
+        <div class="empty-hint">
+          <div class="portrait"><img src="/assets/icon.jpg" width="82" height="82" alt=""></div>
+          <h1>今天想聊点什么？</h1>
+          <p>从一句话、一张图片，或一个没想完的点子开始。</p>
+          <div class="starters" aria-label="点选后填入输入框">
+            <button data-draft="今天发生了一件事，想跟你聊聊。">聊聊今天</button>
+            <button data-draft="帮我整理一下思路，事情是这样的：">梳理思路</button>
+            <button data-draft="帮我把下面这段话写得更自然：">润色文字</button>
+          </div>
+        </div>
+      </template>
+      <section id="messageList" class="message-list" aria-label="消息记录"></section>
+      <section id="debugPanel" class="debug-panel">
+        <div class="debug-toolbar">
+          <div class="debug-status-wrap">
+            <span class="debug-label">调试事件</span>
+            <span id="debugStreamStatus" class="debug-stream-status">未连接</span>
+          </div>
+          <div class="debug-actions">
+            <button id="debugConnectBtn" class="btn" type="button">连接</button>
+            <button id="debugDisconnectBtn" class="btn" type="button">断开</button>
+            <button id="debugModeBtn" class="btn" type="button">调试关闭</button>
+            <button id="debugClearBtn" class="btn" type="button">清空</button>
+          </div>
+        </div>
+        <div class="debug-filter-row">
+          <input id="debugTopicsInput" class="debug-input" type="text" placeholder="主题： runtime.event,shell.exec.stdout,tool.call.result" />
+          <input id="debugTokenInput" class="debug-input" type="password" placeholder="调试令牌（可选）" />
+        </div>
+        <div id="debugStreamList" class="debug-stream-list"></div>
+      </section>
+
+      <footer class="composer-wrap">
+        <div class="composer-inner">
+          <textarea id="chatInput" rows="1" aria-label="输入消息" placeholder="发消息给八千代…"></textarea>
+          <div class="composer-actions">
+            <input id="imageInput" type="file" accept="image/*" multiple hidden />
+            <button id="addImageBtn" class="btn btn-attach" type="button" aria-label="添加图片" title="添加图片"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="1.5"/><path d="m5 19 5-5 3 3 4-6 4 5"/></svg></button>
+            <button id="sendBtn" class="btn btn-send" type="button" title="发送" aria-label="发送"><svg viewBox="0 0 24 24"><path d="M12 20V4m-7 7 7-7 7 7"/></svg></button>
+          </div>
+        </div>
+        <div id="uploadPreviewList" class="upload-preview-list"></div>
+        <div class="composer-tip">
+          Enter 发送　·　Shift + Enter 换行
+        </div>
+      </footer>
+    </main>
+  </div>
+
+  <div id="imageLightbox" class="image-lightbox" aria-hidden="true">
+    <button id="lightboxCloseBtn" class="btn lightbox-close-btn" type="button">关闭</button>
+    <img id="lightboxImage" class="lightbox-image" alt="图片预览" />
+  </div>
+
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+  <script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/marked@11.1.1/marked.min.js"></script>
+  <script type="module">
+    import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.esm.min.mjs';
+    mermaid.initialize({
+      startOnLoad: false,
+      theme: 'dark',
+      securityLevel: 'loose'
+    });
+    window.mermaid = mermaid;
+  </script>
+  <script src="/chatImageUtils.js"></script>
+  <script src="/chat.js"></script>
+</body>
+</html>

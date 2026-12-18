@@ -1,0 +1,27 @@
+#stage { bottom:48px; }
+#codex-capsule {
+  position:fixed; bottom:5px; left:50%; transform:translateX(-50%); z-index:50;
+  width:min(216px,calc(100% - 8px)); height:38px; display:flex; gap:5px;
+  -webkit-app-region:no-drag; pointer-events:auto;
+}
+#codex-capsule button {
+  position:relative; color:#f8f3ff; background:#2e293bf5; border:1px solid #494256;
+  box-shadow:0 2px 5px #1c142535; border-radius:24px; cursor:pointer;
+  height:38px; width:38px; display:flex; justify-content:center; align-items:center; padding:0;
+  font:12px "Segoe UI","Microsoft YaHei UI",sans-serif;
+}
+#codex-capsule button:hover { background:#413954; border-color:#9080b4; }
+#codex-capsule button:focus-visible { outline:2px solid #c9afff; }
+#codex-capsule button:active { transform:translateY(1px); }
+#codex-capsule button:disabled { opacity:.65; cursor:wait; }
+#launch-chatgpt svg { width:20px; fill:none; stroke:#d3c5ea; stroke-width:2.4; stroke-linejoin:round; stroke-linecap:round; }
+#codex-capsule #codex-progress { flex:1; min-width:0; padding:0 9px; gap:9px; }
+#codex-progress b { font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+#codex-progress span { flex:0 0 5px; height:5px; border-radius:50%; background:#e46f9f; margin:0 0 6px 6px; box-shadow:-6px 4px #6595ff,0 8px #43ca9a; }
+#codex-quota svg { position:absolute; inset:0; transform:rotate(-90deg); width:100%; height:100%; stroke:#504859; stroke-width:2.7; fill:none; }
+#quota-arc { stroke:#f4c576; stroke-linecap:round; }
+#codex-quota b { font-size:10px; font-weight:600; font-variant-numeric:tabular-nums; }
+#codex-quota.stale { opacity:.72; }
+#codex-quota.stale #quota-arc { stroke:#a29bab; }
+#quota-arc[stroke-dasharray="0 100"] { display:none; }
+@media(max-width:190px) { #codex-progress span { display:none; } }

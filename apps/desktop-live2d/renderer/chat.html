@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>月见八千代  月見 るなみ ヤチヨ</title>
+    <link rel="stylesheet" href="./chat.css">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/marked@11.1.1/marked.min.js"></script>
+    <script type="module">
+      import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.esm.min.mjs';
+      mermaid.initialize({
+        startOnLoad: false,
+        theme: 'dark',
+        securityLevel: 'loose'
+      });
+      window.mermaid = mermaid;
+    </script>
+  </head>
+  <body>
+    <div id="chat-panel">
+      <div id="chat-panel-header">
+        <img src="../../../assets/icon.jpg" alt="" width="28" height="28" draggable="false">
+        <strong id="chat-panel-header-title">月见八千代</strong>
+        <div id="chat-panel-header-actions">
+          <button id="generation-stop" type="button" hidden title="停止生成" aria-label="停止生成"><svg viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor"/></svg>停止</button>
+          <button id="open-webui" type="button" title="打开完整聊天窗口" aria-label="打开完整聊天窗口"><svg viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-8 8M9 5H5v14h14v-4"/></svg>展开</button>
+          <button id="chat-hide" type="button" title="收起对话" aria-label="收起对话"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button>
+        </div>
+      </div>
+      <div id="webui-status" role="status" aria-live="polite" hidden></div>
+      <div id="chat-panel-messages" role="log" aria-label="消息记录"></div>
+      <div id="chat-panel-composer">
+        <input id="chat-image-input" type="file" accept="image/*" multiple hidden />
+        <div id="chat-upload-preview"></div>
+        <div id="chat-mic-controls">
+          <span id="mic-status" role="status"></span>
+          <meter id="mic-meter" min="0" max="1" value="0" aria-label="输入音量"></meter>
+          <button id="mic-cancel" type="button" disabled>取消</button>
+        </div>
+        <div id="chat-composer-input-row">
+          <button id="chat-image-pick" type="button" title="添加图片" aria-label="添加图片"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="1.5"/><path d="m5 19 5-5 3 3 4-6 4 5"/></svg></button>
+          <textarea id="chat-input" rows="1" maxlength="4000" placeholder="和八千代聊聊…" aria-label="输入消息" title="Enter 发送，Shift + Enter 换行"></textarea>
+          <button id="mic-toggle" type="button" title="录音或停止录音">录音</button>
+          <button id="mic-choose" popovertarget="mic-options" title="选择麦克风" aria-label="选择麦克风"><svg viewBox="0 0 24 24"><path d="m5 9 7 7 7-7"/></svg></button>
+          <button id="chat-send" type="button" aria-label="发送" title="发送"><svg viewBox="0 0 24 24"><path d="M12 20V4m-7 7 7-7 7 7"/></svg></button>
+        </div>
+        <div id="mic-options" popover>
+          <label for="mic-device">麦克风</label>
+          <select id="mic-device"><option value="">系统默认</option></select>
+        </div>
+      </div>
+    </div>
+    <script src="./microphone.js"></script>
+    <script src="./chat.js"></script>
+  </body>
+</html>

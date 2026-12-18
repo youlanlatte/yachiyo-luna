@@ -1,0 +1,73 @@
+﻿<!doctype html>
+<html lang="zh-CN">
+<head>
+  <link rel="icon" href="/assets/yachiyo.svg" type="image/svg+xml">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>首次设置 · Yachiyo Luna</title>
+  <link rel="stylesheet" href="/system.css" />
+  <link rel="stylesheet" href="/onboarding.css" />
+</head>
+<body>
+  <main class="onboarding-shell">
+    <header class="onboarding-header panel">
+      <div class="onboarding-headline">
+        <h1>初次配置向导</h1>
+        <p>完成 LLM 和偏好配置后即可开始使用。</p>
+        <div class="actions compact">
+          <button id="skipBtn" class="btn" type="button">跳过配置，稍后再说</button>
+        </div>
+      </div>
+      <div class="onboarding-steps" role="tablist" aria-label="onboarding steps">
+        <span id="stepMark1" class="step-mark active">1. LLM</span>
+        <span id="stepMark3" class="step-mark">2. 偏好</span>
+      </div>
+    </header>
+
+    <section id="step1" class="panel">
+      <h2>Step 1: LLM Provider</h2>
+      <div class="grid">
+        <label>Provider Key <input id="llmKey" value="qwen35_plus" /></label>
+        <label>Display Name <input id="llmDisplayName" value="Qwen 3.5 Plus" /></label>
+        <label>Base URL <input id="llmBaseUrl" value="https://dashscope.aliyuncs.com/compatible-mode/v1" /></label>
+        <label>Model <input id="llmModel" value="qwen3.5-plus" /></label>
+        <label>API Key <input id="llmApiKey" type="password" /></label>
+        <label>Timeout (ms) <input id="llmTimeoutMs" type="number" value="20000" /></label>
+      </div>
+      <div class="actions">
+        <button id="saveProviderBtn" class="btn btn-primary">保存并下一步</button>
+      </div>
+    </section>
+
+    <section id="step3" class="panel hidden">
+      <h2>Step 2: 基础偏好</h2>
+      <div class="grid">
+        <label>persona mode
+          <select id="prefPersonaMode">
+            <option value="hybrid">hybrid</option>
+            <option value="rational">rational</option>
+            <option value="idol">idol</option>
+            <option value="strict">strict</option>
+          </select>
+        </label>
+        <label>max context chars <input id="prefMaxContextChars" type="number" value="1500" /></label>
+        <label>workspace skills <input id="prefSkillsWorkspace" type="checkbox" checked /></label>
+        <label>global skills <input id="prefSkillsGlobal" type="checkbox" checked /></label>
+      </div>
+      <div class="actions">
+        <button id="savePrefsBtn" class="btn btn-primary">保存偏好</button>
+        <button id="backToStep2Btn" class="btn">上一步</button>
+      </div>
+      <div class="actions">
+        <button id="completeBtn" class="btn btn-success">完成 onboarding</button>
+      </div>
+    </section>
+
+    <footer class="status-bar panel">
+      <span id="statusText">准备就绪</span>
+    </footer>
+  </main>
+
+  <script src="/onboarding.js"></script>
+</body>
+</html>

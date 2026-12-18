@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'">
+  <title>月见八千代  月見 るなみ ヤチヨ</title>
+  <link rel="stylesheet" href="rolePanel.css">
+  <script defer src="rolePanel.js"></script>
+</head>
+<body>
+  <header>
+    <span class="mark" aria-hidden="true"></span><strong>Codex</strong><small id="plan"></small>
+    <button id="refresh" title="刷新额度和用量" aria-label="刷新额度和用量">
+      <svg viewBox="0 0 24 24"><path d="M20 4v6h-6M20 10a8 8 0 1 0-.8 6"/></svg>
+    </button>
+    <button id="usage" title="查看完整用量" aria-label="查看完整用量">
+      <svg viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="4"/><path d="M9 16v-4m6 4V8"/></svg>
+    </button>
+    <button id="settings" title="打开设置" aria-label="打开设置">
+      <svg viewBox="0 0 24 24"><path d="M3 7h4m6 0h8M3 17h8m6 0h4"/><circle cx="10" cy="7" r="3"/><circle cx="14" cy="17" r="3"/></svg>
+    </button>
+    <button id="close" title="关闭面板 (Esc)" aria-label="关闭面板">
+      <svg viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></svg>
+    </button>
+  </header>
+  <div id="message" role="status">正在读取 Codex 用量…</div>
+  <main>
+    <section id="quota" aria-label="订阅额度"></section>
+    <section id="trend">
+      <nav><button id="tokens" aria-pressed="true">Token</button><button id="reset" aria-pressed="false">重置</button></nav>
+      <div id="history">
+        <nav id="ranges"><button data-days="0">全部</button><button data-days="30">30天</button><button data-days="7">7天</button></nav>
+        <div id="chart"></div>
+      </div>
+      <div id="dates" hidden></div>
+    </section>
+  </main>
+  <footer>
+    <div title="最近 60 秒已记录的 Codex 输出 Token 数除以 60，日志导入可能有延迟">近1分钟 <b id="rate">— tok/s</b></div>
+    <button id="period" title="切换本地今日和最近 24 小时"><span id="periodName">今日</span><b id="amount">—</b> ›</button>
+  </footer>
+</body>
+</html>

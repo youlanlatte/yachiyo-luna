@@ -1,0 +1,25 @@
+{
+  // Window overrides. Delete any field here to fall back to shared defaults.
+  "window": {
+    "width": 380,
+    "height": 600,
+    "minWidth": 240,
+    "minHeight": 360,
+    "compactWidth": 320,
+    "compactHeight": 600
+  },
+  // Interaction overrides. dragZone defines the draggable hotspot as ratios of the avatar window.
+  "interaction": {
+    "dragZone": {
+      "widthRatio": 0.333,
+      "heightRatio": 0.333
+    }
+  },
+  "modelControl": {
+    "enabled": false,
+    "motion": true,
+    "expression": true,
+    "autonomous": false,
+    "cooldownMs": 2000
+  }
+}

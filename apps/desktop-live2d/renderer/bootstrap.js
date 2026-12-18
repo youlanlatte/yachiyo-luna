@@ -1,0 +1,2416 @@
+(function bootstrap() {
+  const bridge = window.desktopLive2dBridge;
+  const interactionApi = window.Live2DInteraction || null;
+  const actionMessageApi = window.Live2DActionMessage || null;
+  const actionMutexApi = window.Live2DActionMutex || null;
+  const actionQueueApi = window.Live2DActionQueuePlayer || null;
+  const actionExecutorApi = window.Live2DActionExecutor || null;
+  const state = {
+    modelLoaded: false,
+    modelName: null,
+    bubbleVisible: false,
+    chatPanelVisible: false,
+    chatHistorySize: 0,
+    lastError: null,
+    layout: null,
+    windowState: null,
+    resizeModeEnabled: false
+  };
+
+  let pixiApp = null;
+  let live2dModel = null;
+  let hideBubbleTimer = null;
+  let dragPointerState = null;
+  let lastActivityInteraction = -Infinity;
+  let activityExpression = false;
+  window.addEventListener('pointerdown', () => { lastActivityInteraction = Date.now(); }, { capture: true, passive: true });
+  let suppressModelTapUntil = 0;
+  let stableModelScale = null;
+  let stableModelPose = null;
+  let resizeModeScaleFactor = 1;
+  let resizeModeBaseWindowSize = null;
+  let lastResizeModeRequest = null;
+  let modelBaseBounds = null;
+  let actionQueuePlayer = null;
+  let actionExecutionMutex = null;
+  let actionExecutor = null;
+  let mouthOverrideDetachModelHook = null;
+  let mouthOverrideDetachTickerHook = null;
+  let faceBlendState = {
+    current: {
+      mouthForm: 0,
+      eyeSmileL: 0,
+      eyeSmileR: 0,
+      cheek: 0
+    },
+    target: {
+      mouthForm: 0,
+      eyeSmileL: 0,
+      eyeSmileR: 0,
+      cheek: 0
+    }
+  };
+  let layoutTunerState = null;
+  let mouthTunerState = {
+    open: false,
+    enabled: false,
+    values: {
+      mouthOpen: 0,
+      mouthForm: 0
+    }
+  };
+  let externalMouthOverrideState = {
+    enabled: false,
+    values: {
+      mouthOpen: 0,
+      mouthForm: 0
+    }
+  };
+  let lastWindowInteractivity = null;
+  let lastPointerPosition = null;
+
+  const stageContainer = document.getElementById('stage');
+  const bubbleLayerElement = document.getElementById('bubble-layer');
+  const bubbleElement = document.getElementById('bubble');
+  const chatPanelElement = document.getElementById('chat-panel');
+  const chatPanelMessagesElement = document.getElementById('chat-panel-messages');
+  const chatInputElement = document.getElementById('chat-input');
+  const chatSendElement = document.getElementById('chat-send');
+  const chatComposerElement = document.getElementById('chat-panel-composer');
+  const petHideElement = document.getElementById('pet-hide');
+  const petCloseElement = document.getElementById('pet-close');
+  const mouthTunerToggleElement = document.getElementById('mouth-tuner-toggle');
+  const mouthTunerPanelElement = document.getElementById('mouth-tuner-panel');
+  const mouthTunerCloseElement = document.getElementById('mouth-tuner-close');
+  const mouthTunerEnableElement = document.getElementById('mouth-tuner-enable');
+  const mouthOpenElement = document.getElementById('mouth-open');
+  const mouthFormElement = document.getElementById('mouth-form');
+  const mouthOpenValueElement = document.getElementById('mouth-open-value');
+  const mouthFormValueElement = document.getElementById('mouth-form-value');
+  const mouthNeutralElement = document.getElementById('mouth-neutral');
+  const mouthApplyIElement = document.getElementById('mouth-apply-i');
+  const mouthTunerStatusElement = document.getElementById('mouth-tuner-status');
+  const resizeModeCloseElement = document.getElementById('resize-mode-close');
+  const layoutTunerToggleElement = document.getElementById('layout-tuner-toggle');
+  const dragZoneToggleElement = document.getElementById('drag-zone-toggle');
+  const layoutTunerCloseElement = document.getElementById('layout-tuner-close');
+  const layoutOffsetXElement = document.getElementById('layout-offset-x');
+  const layoutOffsetYElement = document.getElementById('layout-offset-y');
+  const layoutScaleElement = document.getElementById('layout-scale');
+  const layoutOffsetXValueElement = document.getElementById('layout-offset-x-value');
+  const layoutOffsetYValueElement = document.getElementById('layout-offset-y-value');
+  const layoutScaleValueElement = document.getElementById('layout-scale-value');
+  const layoutResetElement = document.getElementById('layout-reset');
+  const layoutSaveElement = document.getElementById('layout-save');
+  const layoutTunerStatusElement = document.getElementById('layout-tuner-status');
+  const dragZoneVisualElement = document.getElementById('drag-zone-visual');
+  const dragZoneCloseElement = document.getElementById('drag-zone-close');
+  const dragZoneCenterXElement = document.getElementById('drag-zone-center-x');
+  const dragZoneCenterYElement = document.getElementById('drag-zone-center-y');
+  const dragZoneWidthElement = document.getElementById('drag-zone-width');
+  const dragZoneHeightElement = document.getElementById('drag-zone-height');
+  const dragZoneCenterXValueElement = document.getElementById('drag-zone-center-x-value');
+  const dragZoneCenterYValueElement = document.getElementById('drag-zone-center-y-value');
+  const dragZoneWidthValueElement = document.getElementById('drag-zone-width-value');
+  const dragZoneHeightValueElement = document.getElementById('drag-zone-height-value');
+  const dragZoneResetElement = document.getElementById('drag-zone-reset');
+  const dragZoneSaveElement = document.getElementById('drag-zone-save');
+  const dragZoneStatusElement = document.getElementById('drag-zone-status');
+
+  const chatStateApi = window.ChatPanelState;
+  let runtimeUiConfig = null;
+  let runtimeLive2dPresets = null;
+  let chatPanelState = null;
+  let chatInputComposing = false;
+  let chatPanelEnabled = false;
+  let lastReportedPanelVisible = null;
+  let chatPanelTransitionToken = 0;
+  let chatPanelHideResizeTimer = null;
+  let chatPanelShowResizeTimer = null;
+  let chatPanelShowResizeListener = null;
+  let layoutRafToken = 0;
+  let lastReportedModelBounds = null;
+  const layoutTunerDefaults = window.DesktopLive2dDefaults?.DEFAULT_LAYOUT_CONFIG || {
+    offsetX: 0,
+    offsetY: 0,
+    scaleMultiplier: 1
+  };
+  const dragZoneDefaults = window.DesktopLive2dDefaults?.DEFAULT_DRAG_ZONE_CONFIG || {
+    centerXRatio: 0.5,
+    centerYRatio: 0.5,
+    widthRatio: 1 / 3,
+    heightRatio: 1 / 3
+  };
+  let dragZoneTunerState = null;
+  const modelTapToggleGate = typeof interactionApi?.createCooldownGate === 'function'
+    ? interactionApi.createCooldownGate({ cooldownMs: 220 })
+    : {
+      tryEnter() {
+        const now = Date.now();
+        if (now < suppressModelTapUntil) {
+          return false;
+        }
+        suppressModelTapUntil = now + 220;
+        return true;
+      }
+    };
+  const CHAT_PANEL_HIDE_RESIZE_DELAY_MS = 170;
+  const CHAT_PANEL_SHOW_WAIT_RESIZE_TIMEOUT_MS = 220;
+  const MODEL_TAP_SUPPRESS_AFTER_DRAG_MS = 220;
+  const MODEL_TAP_SUPPRESS_AFTER_FOCUS_MS = 240;
+  const FACE_BLEND_ATTACK = 0.2;
+  const FACE_BLEND_RELEASE = 0.12;
+  const DEFAULT_MOUTH_BASE_POSE = Object.freeze({
+    mouthOpen: 0,
+    mouthForm: 0
+  });
+  const FACE_BLEND_DEFAULTS = Object.freeze({
+    mouthForm: 0,
+    eyeSmileL: 0,
+    eyeSmileR: 0,
+    cheek: 0
+  });
+
+  function nearlyEqual(left, right, epsilon = 1e-4) {
+    if (typeof interactionApi?.nearlyEqual === 'function') {
+      return interactionApi.nearlyEqual(left, right, epsilon);
+    }
+    const leftValue = Number(left);
+    const rightValue = Number(right);
+    if (!Number.isFinite(leftValue) || !Number.isFinite(rightValue)) {
+      return false;
+    }
+    return Math.abs(leftValue - rightValue) <= Math.max(0, Number(epsilon) || 0);
+  }
+
+  function shouldUpdate2DTransform(currentX, currentY, nextX, nextY, epsilon = 1e-4) {
+    if (typeof interactionApi?.shouldUpdate2D === 'function') {
+      return interactionApi.shouldUpdate2D(currentX, currentY, nextX, nextY, epsilon);
+    }
+    return !(nearlyEqual(currentX, nextX, epsilon) && nearlyEqual(currentY, nextY, epsilon));
+  }
+
+  function cancelPendingChatPanelShow() {
+    if (chatPanelShowResizeTimer) {
+      clearTimeout(chatPanelShowResizeTimer);
+      chatPanelShowResizeTimer = null;
+    }
+    if (chatPanelShowResizeListener) {
+      window.removeEventListener('resize', chatPanelShowResizeListener);
+      chatPanelShowResizeListener = null;
+    }
+  }
+
+  function revealChatPanelAfterResize(token) {
+    cancelPendingChatPanelShow();
+
+    const reveal = () => {
+      if (token !== chatPanelTransitionToken) {
+        return;
+      }
+      window.requestAnimationFrame(() => {
+        if (token !== chatPanelTransitionToken) {
+          return;
+        }
+        chatPanelElement?.classList.add('visible');
+      });
+    };
+
+    chatPanelShowResizeListener = () => {
+      cancelPendingChatPanelShow();
+      reveal();
+    };
+    window.addEventListener('resize', chatPanelShowResizeListener, { passive: true });
+    chatPanelShowResizeTimer = setTimeout(() => {
+      cancelPendingChatPanelShow();
+      reveal();
+    }, CHAT_PANEL_SHOW_WAIT_RESIZE_TIMEOUT_MS);
+  }
+
+  function createRpcError(code, message) {
+    return { code, message };
+  }
+
+  function suppressModelTap(durationMs = MODEL_TAP_SUPPRESS_AFTER_DRAG_MS) {
+    const duration = Number(durationMs);
+    const safeDuration = Number.isFinite(duration) && duration > 0 ? duration : MODEL_TAP_SUPPRESS_AFTER_DRAG_MS;
+    suppressModelTapUntil = Math.max(suppressModelTapUntil, Date.now() + safeDuration);
+  }
+
+  function resetAdaptiveLayoutState() {
+    stableModelScale = null;
+    stableModelPose = null;
+  }
+
+  function roundToStep(value, step = 1) {
+    const safeStep = Number(step) || 1;
+    return Math.round((Number(value) || 0) / safeStep) * safeStep;
+  }
+
+  function normalizeMouthTunerValues(input = {}) {
+    return {
+      mouthOpen: Math.round(clamp(Number(input.mouthOpen) || 0, 0, 1) * 100) / 100,
+      mouthForm: Math.round(clamp(Number(input.mouthForm) || 0, -1, 1) * 100) / 100
+    };
+  }
+
+  function getDefaultMouthBasePose() {
+    return normalizeMouthTunerValues(DEFAULT_MOUTH_BASE_POSE);
+  }
+
+  function normalizeFaceBlendValues(input = {}) {
+    return {
+      mouthForm: Math.round(clamp(Number(input.mouthForm) || 0, -1, 1) * 100) / 100,
+      eyeSmileL: Math.round(clamp(Number(input.eyeSmileL) || 0, 0, 1) * 100) / 100,
+      eyeSmileR: Math.round(clamp(Number(input.eyeSmileR) || 0, 0, 1) * 100) / 100,
+      cheek: Math.round(clamp(Number(input.cheek) || 0, 0, 1) * 100) / 100
+    };
+  }
+
+  function createFaceBlendValues(input = {}) {
+    return normalizeFaceBlendValues({
+      ...FACE_BLEND_DEFAULTS,
+      ...(input && typeof input === 'object' ? input : {})
+    });
+  }
+
+  function isMixableFaceParam(name) {
+    return [
+      'ParamMouthForm',
+      'ParamEyeLSmile',
+      'ParamEyeRSmile',
+      'ParamCheek'
+    ].includes(String(name || ''));
+  }
+
+  function mapExpressionNameToFaceBlendTarget(name) {
+    switch (String(name || '').trim()) {
+      case 'smile':
+        return createFaceBlendValues({
+          mouthForm: 0.28,
+          eyeSmileL: 0.92,
+          eyeSmileR: 0.92,
+          cheek: 0.2
+        });
+      case 'narrow_eyes':
+        return createFaceBlendValues({
+          mouthForm: 0.04,
+          eyeSmileL: 0.12,
+          eyeSmileR: 0.12,
+          cheek: 0.08
+        });
+      case 'tear_drop':
+        return createFaceBlendValues({
+          mouthForm: -0.04,
+          eyeSmileL: 0,
+          eyeSmileR: 0,
+          cheek: 0
+        });
+      case 'tears':
+        return createFaceBlendValues({
+          mouthForm: -0.08,
+          eyeSmileL: 0,
+          eyeSmileR: 0,
+          cheek: 0
+        });
+      default:
+        return createFaceBlendValues();
+    }
+  }
+
+  function setFaceBlendTarget(nextValues = {}, { replace = false } = {}) {
+    const target = replace
+      ? { ...FACE_BLEND_DEFAULTS, ...(nextValues || {}) }
+      : { ...faceBlendState.target, ...(nextValues || {}) };
+    faceBlendState.target = createFaceBlendValues(target);
+    return faceBlendState.target;
+  }
+
+  function resetFaceBlendTarget() {
+    faceBlendState.target = createFaceBlendValues();
+    return faceBlendState.target;
+  }
+
+  function stepFaceBlendState() {
+    const next = {};
+    for (const key of Object.keys(FACE_BLEND_DEFAULTS)) {
+      const current = Number(faceBlendState.current?.[key]) || 0;
+      const target = Number(faceBlendState.target?.[key]) || 0;
+      const alpha = Math.abs(target) > Math.abs(current) ? FACE_BLEND_ATTACK : FACE_BLEND_RELEASE;
+      next[key] = lerp(current, target, alpha);
+    }
+    faceBlendState.current = createFaceBlendValues(next);
+    return faceBlendState.current;
+  }
+
+  function applyCompositeFacePoseToModel({ mouthOpen = null, mouthForm = null } = {}) {
+    if (!live2dModel || !state.modelLoaded) {
+      return { ok: false, skipped: true, reason: 'model_not_loaded' };
+    }
+    const coreModel = live2dModel?.internalModel?.coreModel;
+    if (!coreModel || typeof coreModel.setParameterValueById !== 'function') {
+      return { ok: false, skipped: true, reason: 'core_model_unavailable' };
+    }
+    const basePose = getDefaultMouthBasePose();
+    const faceBlend = stepFaceBlendState();
+    const resolvedMouthOpen = clamp(Number.isFinite(Number(mouthOpen)) ? Number(mouthOpen) : basePose.mouthOpen, 0, 1);
+    const resolvedMouthForm = clamp(Number.isFinite(Number(mouthForm)) ? Number(mouthForm) : basePose.mouthForm, -1, 1);
+    const finalMouthForm = clamp(
+      resolvedMouthForm + faceBlend.mouthForm,
+      -1,
+      1
+    );
+
+    try {
+      coreModel.setParameterValueById('ParamMouthOpenY', resolvedMouthOpen);
+      coreModel.setParameterValueById('ParamMouthForm', finalMouthForm);
+      coreModel.setParameterValueById('ParamEyeLSmile', faceBlend.eyeSmileL);
+      coreModel.setParameterValueById('ParamEyeRSmile', faceBlend.eyeSmileR);
+      coreModel.setParameterValueById('ParamCheek', faceBlend.cheek);
+      return {
+        ok: true,
+        values: {
+          mouthOpen: resolvedMouthOpen,
+          mouthForm: finalMouthForm,
+          faceBlend
+        }
+      };
+    } catch (err) {
+      return {
+        ok: false,
+        error: err?.message || String(err || 'unknown error')
+      };
+    }
+  }
+
+  function setMouthTunerStatus(message = '') {
+    if (mouthTunerStatusElement) {
+      mouthTunerStatusElement.textContent = String(message || '');
+    }
+  }
+
+  function getMouthTunerRuntimeConfig() {
+    const raw = runtimeUiConfig?.debug?.mouthTuner;
+    const config = raw && typeof raw === 'object' ? raw : {};
+    return {
+      visible: config.visible === true,
+      enabled: config.enabled === true
+    };
+  }
+
+  function setMouthTunerVisible(visible) {
+    const nextVisible = Boolean(visible);
+    document.body.classList.toggle('mouth-tuner-visible', nextVisible);
+    if (mouthTunerToggleElement) {
+      mouthTunerToggleElement.hidden = !nextVisible;
+    }
+    if (mouthTunerPanelElement) {
+      mouthTunerPanelElement.hidden = !nextVisible;
+    }
+    if (!nextVisible) {
+      mouthTunerState.open = false;
+      document.body.classList.remove('mouth-tuner-open');
+    }
+  }
+
+  function syncMouthTunerControls() {
+    const values = mouthTunerState?.values || normalizeMouthTunerValues();
+    if (mouthTunerEnableElement) {
+      mouthTunerEnableElement.checked = Boolean(mouthTunerState?.enabled);
+    }
+    if (mouthOpenElement) mouthOpenElement.value = values.mouthOpen.toFixed(2);
+    if (mouthFormElement) mouthFormElement.value = values.mouthForm.toFixed(2);
+    if (mouthOpenValueElement) mouthOpenValueElement.textContent = values.mouthOpen.toFixed(2);
+    if (mouthFormValueElement) mouthFormValueElement.textContent = values.mouthForm.toFixed(2);
+  }
+
+  function setMouthTunerOpen(open) {
+    if (!document.body.classList.contains('mouth-tuner-visible')) {
+      mouthTunerState.open = false;
+      document.body.classList.remove('mouth-tuner-open');
+      return;
+    }
+    mouthTunerState.open = Boolean(open);
+    document.body.classList.toggle('mouth-tuner-open', mouthTunerState.open);
+  }
+
+  function applyRawMouthPoseToModel(values = {}, { force = false } = {}) {
+    if (!live2dModel || !state.modelLoaded) {
+      return { ok: false, skipped: true, reason: 'model_not_loaded' };
+    }
+    const coreModel = live2dModel?.internalModel?.coreModel;
+    if (!coreModel) {
+      return { ok: false, skipped: true, reason: 'core_model_unavailable' };
+    }
+    const normalized = normalizeMouthTunerValues(values);
+    try {
+      if (force || typeof coreModel.addParameterValueById !== 'function') {
+        coreModel.setParameterValueById('ParamMouthOpenY', normalized.mouthOpen);
+        coreModel.setParameterValueById('ParamMouthForm', normalized.mouthForm);
+      } else {
+        coreModel.addParameterValueById('ParamMouthOpenY', normalized.mouthOpen, 1);
+        coreModel.addParameterValueById('ParamMouthForm', normalized.mouthForm, 1);
+      }
+      return {
+        ok: true,
+        values: normalized
+      };
+    } catch (err) {
+      return {
+        ok: false,
+        error: err?.message || String(err || 'unknown error'),
+        values: normalized
+      };
+    }
+  }
+
+  function getActiveMouthOverrideValues() {
+    if (externalMouthOverrideState?.enabled) {
+      return externalMouthOverrideState.values || normalizeMouthTunerValues();
+    }
+    if (mouthTunerState?.enabled) {
+      return mouthTunerState.values || normalizeMouthTunerValues();
+    }
+    return null;
+  }
+
+  function applyActiveMouthOverrideForCurrentFrame() {
+    const overrideValues = getActiveMouthOverrideValues();
+    if (!overrideValues) {
+      return false;
+    }
+    return applyCompositeFacePoseToModel({
+      mouthOpen: overrideValues.mouthOpen,
+      mouthForm: overrideValues.mouthForm,
+    }).ok === true;
+  }
+
+  function shouldApplyDefaultMouthBasePose() {
+    if (getActiveMouthOverrideValues()) {
+      return false;
+    }
+    return true;
+  }
+
+  function applyDefaultMouthBasePoseForCurrentFrame() {
+    const basePose = getDefaultMouthBasePose();
+    return applyCompositeFacePoseToModel({
+      mouthOpen: basePose.mouthOpen,
+      mouthForm: basePose.mouthForm
+    }).ok === true;
+  }
+
+  function bindPersistentMouthOverrideHook() {
+    if (typeof mouthOverrideDetachModelHook === 'function' || typeof mouthOverrideDetachTickerHook === 'function') {
+      return true;
+    }
+    const internalModel = live2dModel?.internalModel;
+    if (internalModel && typeof internalModel.on === 'function') {
+      const handler = () => {
+        if (applyActiveMouthOverrideForCurrentFrame()) {
+          return;
+        }
+        if (shouldApplyDefaultMouthBasePose()) {
+          applyDefaultMouthBasePoseForCurrentFrame();
+        }
+      };
+      internalModel.on('beforeModelUpdate', handler);
+      mouthOverrideDetachModelHook = () => {
+        if (typeof internalModel.off === 'function') {
+          internalModel.off('beforeModelUpdate', handler);
+        } else if (typeof internalModel.removeListener === 'function') {
+          internalModel.removeListener('beforeModelUpdate', handler);
+        }
+      };
+      return true;
+    }
+    if (pixiApp?.ticker && typeof pixiApp.ticker.add === 'function') {
+      const tick = () => {
+        if (applyActiveMouthOverrideForCurrentFrame()) {
+          return;
+        }
+        if (shouldApplyDefaultMouthBasePose()) {
+          applyDefaultMouthBasePoseForCurrentFrame();
+        }
+      };
+      pixiApp.ticker.add(tick);
+      mouthOverrideDetachTickerHook = () => {
+        if (pixiApp?.ticker && typeof pixiApp.ticker.remove === 'function') {
+          pixiApp.ticker.remove(tick);
+        }
+      };
+      return true;
+    }
+    return false;
+  }
+
+  function applyMouthTunerValues(nextValues = {}, { immediate = false, statusMessage = '' } = {}) {
+    mouthTunerState.values = normalizeMouthTunerValues({
+      ...(mouthTunerState?.values || {}),
+      ...nextValues
+    });
+    syncMouthTunerControls();
+    if (statusMessage) {
+      setMouthTunerStatus(statusMessage);
+    }
+    if (immediate && mouthTunerState.enabled) {
+      applyRawMouthPoseToModel(mouthTunerState.values, { force: true });
+    }
+  }
+
+  function setMouthTunerEnabled(enabled, { immediate = false, statusMessage = '' } = {}) {
+    mouthTunerState.enabled = Boolean(enabled);
+    syncMouthTunerControls();
+    if (mouthTunerState.enabled) {
+      setMouthTunerStatus(statusMessage || 'Override active');
+      if (immediate) {
+        applyRawMouthPoseToModel(mouthTunerState.values, { force: true });
+      }
+      return;
+    }
+    setMouthTunerStatus(statusMessage || 'Override disabled');
+  }
+
+  function setExternalMouthOverride(params = {}) {
+    const enabled = params?.enabled === true;
+    externalMouthOverrideState = {
+      enabled,
+      values: normalizeMouthTunerValues({
+        ...(externalMouthOverrideState?.values || {}),
+        ...params
+      })
+    };
+    if (enabled) {
+      applyRawMouthPoseToModel(externalMouthOverrideState.values, { force: true });
+    }
+    return {
+      ok: true,
+      enabled,
+      values: externalMouthOverrideState.values
+    };
+  }
+
+  function initMouthTuner() {
+    const mouthTunerConfig = getMouthTunerRuntimeConfig();
+    mouthTunerState = {
+      open: false,
+      enabled: mouthTunerConfig.enabled,
+      values: normalizeMouthTunerValues({
+        mouthOpen: 0,
+        mouthForm: 0
+      })
+    };
+    syncMouthTunerControls();
+    setMouthTunerOpen(false);
+    setMouthTunerVisible(mouthTunerConfig.visible);
+    setMouthTunerStatus(mouthTunerConfig.enabled ? 'Override active' : 'Override disabled');
+
+    if (!mouthTunerConfig.visible) {
+      return;
+    }
+
+    mouthTunerToggleElement?.addEventListener('click', () => {
+      setMouthTunerOpen(!mouthTunerState?.open);
+    });
+    mouthTunerCloseElement?.addEventListener('click', () => {
+      setMouthTunerOpen(false);
+    });
+    mouthTunerEnableElement?.addEventListener('change', () => {
+      setMouthTunerEnabled(mouthTunerEnableElement.checked, {
+        immediate: true
+      });
+    });
+    mouthOpenElement?.addEventListener('input', () => {
+      applyMouthTunerValues({
+        mouthOpen: roundToStep(mouthOpenElement.value, 0.01)
+      }, {
+        immediate: true
+      });
+    });
+    mouthFormElement?.addEventListener('input', () => {
+      applyMouthTunerValues({
+        mouthForm: roundToStep(mouthFormElement.value, 0.01)
+      }, {
+        immediate: true
+      });
+    });
+    mouthNeutralElement?.addEventListener('click', () => {
+      applyMouthTunerValues({
+        mouthOpen: 0,
+        mouthForm: 0
+      }, {
+        immediate: true,
+        statusMessage: 'Neutral mouth'
+      });
+      setMouthTunerEnabled(true, {
+        immediate: true,
+        statusMessage: 'Override active'
+      });
+    });
+    mouthApplyIElement?.addEventListener('click', () => {
+      applyMouthTunerValues({
+        mouthOpen: 0.25,
+        mouthForm: 1
+      }, {
+        immediate: true,
+        statusMessage: 'Applied long I debug pose'
+      });
+      setMouthTunerEnabled(true, {
+        immediate: true,
+        statusMessage: 'Override active'
+      });
+    });
+  }
+
+  function normalizeLayoutTunerValues(input = {}) {
+    return {
+      offsetX: Math.round(clamp(Number(input.offsetX) || 0, -120, 120)),
+      offsetY: Math.round(clamp(Number(input.offsetY) || 0, -120, 120)),
+      scaleMultiplier: Math.round(clamp(Number(input.scaleMultiplier) || 1, 0.7, 1.5) * 100) / 100
+    };
+  }
+
+  function toLayoutDisplayValues(values = {}) {
+    return {
+      offsetX: Math.round((Number(values.offsetX) || 0) - (Number(layoutTunerDefaults.offsetX) || 0)),
+      offsetY: Math.round((Number(values.offsetY) || 0) - (Number(layoutTunerDefaults.offsetY) || 0)),
+      scaleMultiplier: Math.round((Number(values.scaleMultiplier) || 1) * 100) / 100
+    };
+  }
+
+  function fromLayoutDisplayValues(values = {}) {
+    return normalizeLayoutTunerValues({
+      offsetX: (Number(layoutTunerDefaults.offsetX) || 0) + (Number(values.offsetX) || 0),
+      offsetY: (Number(layoutTunerDefaults.offsetY) || 0) + (Number(values.offsetY) || 0),
+      scaleMultiplier: Number(values.scaleMultiplier) || Number(layoutTunerDefaults.scaleMultiplier) || 1
+    });
+  }
+
+  function ensureRuntimeLayoutConfig() {
+    runtimeUiConfig = runtimeUiConfig && typeof runtimeUiConfig === 'object' ? runtimeUiConfig : {};
+    runtimeUiConfig.layout = {
+      ...(layoutTunerDefaults || {}),
+      ...(runtimeUiConfig.layout || {})
+    };
+    return runtimeUiConfig.layout;
+  }
+
+  function getCurrentLayoutTunerValues() {
+    const layoutConfig = ensureRuntimeLayoutConfig();
+    return normalizeLayoutTunerValues({
+      offsetX: layoutConfig.offsetX ?? layoutTunerDefaults.offsetX,
+      offsetY: layoutConfig.offsetY ?? layoutTunerDefaults.offsetY,
+      scaleMultiplier: layoutConfig.scaleMultiplier ?? layoutTunerDefaults.scaleMultiplier
+    });
+  }
+
+  function setLayoutTunerStatus(message = '') {
+    if (layoutTunerStatusElement) {
+      layoutTunerStatusElement.textContent = String(message || '');
+    }
+  }
+
+  function syncLayoutTunerControls() {
+    if (!layoutTunerState?.values) {
+      return;
+    }
+    const { offsetX, offsetY, scaleMultiplier } = toLayoutDisplayValues(layoutTunerState.values);
+    if (layoutOffsetXElement) layoutOffsetXElement.value = String(offsetX);
+    if (layoutOffsetYElement) layoutOffsetYElement.value = String(offsetY);
+    if (layoutScaleElement) layoutScaleElement.value = String(scaleMultiplier);
+    if (layoutOffsetXValueElement) layoutOffsetXValueElement.textContent = String(offsetX);
+    if (layoutOffsetYValueElement) layoutOffsetYValueElement.textContent = String(offsetY);
+    if (layoutScaleValueElement) layoutScaleValueElement.textContent = scaleMultiplier.toFixed(2);
+  }
+
+  function setLayoutTunerOpen(open) {
+    const nextOpen = Boolean(open) && state.resizeModeEnabled;
+    if (!layoutTunerState) {
+      layoutTunerState = {
+        open: nextOpen,
+        values: getCurrentLayoutTunerValues()
+      };
+    } else {
+      layoutTunerState.open = nextOpen;
+    }
+    document.body.classList.toggle('layout-tuner-open', nextOpen);
+    if (layoutTunerToggleElement) {
+      layoutTunerToggleElement.textContent = nextOpen ? 'Close Layout' : 'Adjust Layout';
+    }
+    if (!nextOpen) {
+      setLayoutTunerStatus('');
+    }
+  }
+
+  function applyLayoutTunerValues(nextValues, { showStatus = false, statusMessage = '' } = {}) {
+    const normalized = normalizeLayoutTunerValues(nextValues);
+    const layoutConfig = ensureRuntimeLayoutConfig();
+    layoutConfig.offsetX = normalized.offsetX;
+    layoutConfig.offsetY = normalized.offsetY;
+    layoutConfig.scaleMultiplier = normalized.scaleMultiplier;
+    if (!layoutTunerState) {
+      layoutTunerState = { open: false, values: normalized };
+    } else {
+      layoutTunerState.values = normalized;
+    }
+    syncLayoutTunerControls();
+    resetAdaptiveLayoutState();
+    scheduleAdaptiveLayout();
+    if (showStatus) {
+      setLayoutTunerStatus(statusMessage);
+    }
+  }
+
+  function resetLayoutTunerValues() {
+    applyLayoutTunerValues({
+      offsetX: layoutTunerDefaults.offsetX,
+      offsetY: layoutTunerDefaults.offsetY,
+      scaleMultiplier: layoutTunerDefaults.scaleMultiplier
+    }, {
+      showStatus: true,
+      statusMessage: 'Preview reset to defaults'
+    });
+  }
+
+  function saveLayoutTunerValues() {
+    const values = layoutTunerState?.values || getCurrentLayoutTunerValues();
+    bridge?.sendWindowControl?.({
+      action: 'save_layout_overrides',
+      layout: values
+    });
+    setLayoutTunerStatus('Saved to desktop-live2d.json');
+  }
+
+  function applyWindowState(payload) {
+    if (!payload || typeof payload !== 'object') {
+      return;
+    }
+    const previousResizeModeEnabled = state.resizeModeEnabled;
+    const previousWindowState = state.windowState;
+
+    state.windowState = {
+      width: Number(payload.width) || null,
+      height: Number(payload.height) || null,
+      x: Number(payload.x) || null,
+      y: Number(payload.y) || null,
+      minWidth: Number(payload.minWidth) || null,
+      minHeight: Number(payload.minHeight) || null,
+      maxWidth: Number(payload.maxWidth) || null,
+      maxHeight: Number(payload.maxHeight) || null,
+      defaultWidth: Number(payload.defaultWidth) || null,
+      defaultHeight: Number(payload.defaultHeight) || null,
+      aspectRatio: Number(payload.aspectRatio) || null
+    };
+    state.resizeModeEnabled = payload?.resizeModeEnabled === true;
+    document.body.classList.toggle('resize-mode-active', state.resizeModeEnabled);
+    if (state.resizeModeEnabled && (!previousResizeModeEnabled || !resizeModeBaseWindowSize)) {
+      resizeModeBaseWindowSize = {
+        width: Number(state.windowState.width) || Number(previousWindowState?.width) || window.innerWidth || null,
+        height: Number(state.windowState.height) || Number(previousWindowState?.height) || window.innerHeight || null,
+        aspectRatio: Number(state.windowState.aspectRatio) || null
+      };
+    }
+
+    const baseWidth = Number(state.windowState.defaultWidth) || Number(state.windowState.width) || null;
+    const baseHeight = Number(state.windowState.defaultHeight) || Number(state.windowState.height) || null;
+    const currentWidth = Number(state.windowState.width) || baseWidth;
+    const currentHeight = Number(state.windowState.height) || baseHeight;
+    if (Number.isFinite(baseWidth) && baseWidth > 0 && Number.isFinite(baseHeight) && baseHeight > 0) {
+      const nextScaleFactor = Math.max(currentWidth / baseWidth, currentHeight / baseHeight);
+      if (Number.isFinite(nextScaleFactor) && nextScaleFactor > 0) {
+        resizeModeScaleFactor = nextScaleFactor;
+      }
+    }
+
+    if (!state.resizeModeEnabled) {
+      resizeModeScaleFactor = 1;
+      resizeModeBaseWindowSize = null;
+      lastResizeModeRequest = null;
+      setLayoutTunerOpen(false);
+      setDragZonePanelOpen(false);
+    }
+    syncDragZoneVisual(dragZoneTunerState?.values || getCurrentDragZoneValues());
+    syncWindowInteractivityFromPointer();
+    if (
+      previousResizeModeEnabled !== state.resizeModeEnabled
+      || Number(previousWindowState?.width) !== Number(state.windowState?.width)
+      || Number(previousWindowState?.height) !== Number(state.windowState?.height)
+    ) {
+      scheduleAdaptiveLayout();
+    }
+  }
+
+  function requestWindowResize(payload = {}) {
+    bridge?.sendWindowResize?.(payload);
+  }
+
+  function initLayoutTuner() {
+    layoutTunerState = {
+      open: false,
+      values: getCurrentLayoutTunerValues()
+    };
+    syncLayoutTunerControls();
+    setLayoutTunerOpen(false);
+
+    layoutTunerToggleElement?.addEventListener('click', () => {
+      if (!layoutTunerState?.open) {
+        setDragZonePanelOpen(false);
+      }
+      setLayoutTunerOpen(!layoutTunerState?.open);
+    });
+    layoutTunerCloseElement?.addEventListener('click', () => {
+      setLayoutTunerOpen(false);
+    });
+    layoutResetElement?.addEventListener('click', () => {
+      resetLayoutTunerValues();
+    });
+    layoutSaveElement?.addEventListener('click', () => {
+      saveLayoutTunerValues();
+    });
+
+    layoutOffsetXElement?.addEventListener('input', () => {
+      const displayValues = toLayoutDisplayValues(layoutTunerState?.values || getCurrentLayoutTunerValues());
+      applyLayoutTunerValues(fromLayoutDisplayValues({
+        ...displayValues,
+        offsetX: roundToStep(layoutOffsetXElement.value, 1)
+      }));
+    });
+    layoutOffsetYElement?.addEventListener('input', () => {
+      const displayValues = toLayoutDisplayValues(layoutTunerState?.values || getCurrentLayoutTunerValues());
+      applyLayoutTunerValues(fromLayoutDisplayValues({
+        ...displayValues,
+        offsetY: roundToStep(layoutOffsetYElement.value, 1)
+      }));
+    });
+    layoutScaleElement?.addEventListener('input', () => {
+      applyLayoutTunerValues({
+        ...(layoutTunerState?.values || getCurrentLayoutTunerValues()),
+        scaleMultiplier: roundToStep(layoutScaleElement.value, 0.01)
+      });
+    });
+  }
+
+  function normalizeDragZoneValues(input = {}) {
+    const widthRatio = Math.round(clamp(Number(input.widthRatio) || 0, 0.1, 0.9) * 1000) / 1000;
+    const heightRatio = Math.round(clamp(Number(input.heightRatio) || 0, 0.1, 0.9) * 1000) / 1000;
+    return {
+      centerXRatio: Math.round(clamp(Number(input.centerXRatio) || 0, widthRatio / 2, 1 - widthRatio / 2) * 1000) / 1000,
+      centerYRatio: Math.round(clamp(Number(input.centerYRatio) || 0, heightRatio / 2, 1 - heightRatio / 2) * 1000) / 1000,
+      widthRatio,
+      heightRatio
+    };
+  }
+
+  function toDragZoneDisplayValues(values = {}) {
+    return {
+      centerXPercent: Math.round((Number(values.centerXRatio) || 0) * 100),
+      centerYPercent: Math.round((Number(values.centerYRatio) || 0) * 100),
+      widthPercent: Math.round((Number(values.widthRatio) || 0) * 100),
+      heightPercent: Math.round((Number(values.heightRatio) || 0) * 100)
+    };
+  }
+
+  function ensureRuntimeDragZoneConfig() {
+    runtimeUiConfig = runtimeUiConfig && typeof runtimeUiConfig === 'object' ? runtimeUiConfig : {};
+    runtimeUiConfig.interaction = {
+      ...(runtimeUiConfig.interaction || {}),
+      dragZone: {
+        ...(dragZoneDefaults || {}),
+        ...(runtimeUiConfig?.interaction?.dragZone || {})
+      }
+    };
+    return runtimeUiConfig.interaction.dragZone;
+  }
+
+  function getCurrentDragZoneValues() {
+    const dragZoneConfig = ensureRuntimeDragZoneConfig();
+    return normalizeDragZoneValues({
+      centerXRatio: dragZoneConfig.centerXRatio ?? dragZoneDefaults.centerXRatio,
+      centerYRatio: dragZoneConfig.centerYRatio ?? dragZoneDefaults.centerYRatio,
+      widthRatio: dragZoneConfig.widthRatio ?? dragZoneDefaults.widthRatio,
+      heightRatio: dragZoneConfig.heightRatio ?? dragZoneDefaults.heightRatio
+    });
+  }
+
+  function setDragZoneStatus(message = '') {
+    if (dragZoneStatusElement) {
+      dragZoneStatusElement.textContent = String(message || '');
+    }
+  }
+
+  function syncDragZoneVisual(values) {
+    if (!dragZoneVisualElement) {
+      return;
+    }
+    const normalized = normalizeDragZoneValues(values || getCurrentDragZoneValues());
+    const leftPercent = (normalized.centerXRatio - normalized.widthRatio / 2) * 100;
+    const topPercent = (normalized.centerYRatio - normalized.heightRatio / 2) * 100;
+    dragZoneVisualElement.style.left = `${leftPercent}%`;
+    dragZoneVisualElement.style.top = `${topPercent}%`;
+    dragZoneVisualElement.style.width = `${normalized.widthRatio * 100}%`;
+    dragZoneVisualElement.style.height = `${normalized.heightRatio * 100}%`;
+    dragZoneVisualElement.style.transform = 'none';
+  }
+
+  function syncDragZoneControls() {
+    if (!dragZoneTunerState?.values) {
+      return;
+    }
+    const { centerXPercent, centerYPercent, widthPercent, heightPercent } = toDragZoneDisplayValues(dragZoneTunerState.values);
+    if (dragZoneCenterXElement) dragZoneCenterXElement.value = String(centerXPercent);
+    if (dragZoneCenterYElement) dragZoneCenterYElement.value = String(centerYPercent);
+    if (dragZoneWidthElement) dragZoneWidthElement.value = String(widthPercent);
+    if (dragZoneHeightElement) dragZoneHeightElement.value = String(heightPercent);
+    if (dragZoneCenterXValueElement) dragZoneCenterXValueElement.textContent = `${centerXPercent}%`;
+    if (dragZoneCenterYValueElement) dragZoneCenterYValueElement.textContent = `${centerYPercent}%`;
+    if (dragZoneWidthValueElement) dragZoneWidthValueElement.textContent = `${widthPercent}%`;
+    if (dragZoneHeightValueElement) dragZoneHeightValueElement.textContent = `${heightPercent}%`;
+    syncDragZoneVisual(dragZoneTunerState.values);
+  }
+
+  function setDragZonePanelOpen(open) {
+    const nextOpen = Boolean(open) && state.resizeModeEnabled;
+    if (!dragZoneTunerState) {
+      dragZoneTunerState = {
+        open: nextOpen,
+        values: getCurrentDragZoneValues()
+      };
+    } else {
+      dragZoneTunerState.open = nextOpen;
+    }
+    document.body.classList.toggle('drag-zone-panel-open', nextOpen);
+    if (dragZoneToggleElement) {
+      dragZoneToggleElement.textContent = nextOpen ? 'Close Drag Zone' : 'Adjust Drag Zone';
+    }
+    if (!nextOpen) {
+      setDragZoneStatus('');
+    }
+  }
+
+  function applyDragZoneValues(nextValues, { showStatus = false, statusMessage = '' } = {}) {
+    const normalized = normalizeDragZoneValues(nextValues);
+    const dragZoneConfig = ensureRuntimeDragZoneConfig();
+    dragZoneConfig.centerXRatio = normalized.centerXRatio;
+    dragZoneConfig.centerYRatio = normalized.centerYRatio;
+    dragZoneConfig.widthRatio = normalized.widthRatio;
+    dragZoneConfig.heightRatio = normalized.heightRatio;
+    if (!dragZoneTunerState) {
+      dragZoneTunerState = { open: false, values: normalized };
+    } else {
+      dragZoneTunerState.values = normalized;
+    }
+    syncDragZoneControls();
+    syncWindowInteractivityFromPointer();
+    if (showStatus) {
+      setDragZoneStatus(statusMessage);
+    }
+  }
+
+  function resetDragZoneValues() {
+    applyDragZoneValues({
+      centerXRatio: dragZoneDefaults.centerXRatio,
+      centerYRatio: dragZoneDefaults.centerYRatio,
+      widthRatio: dragZoneDefaults.widthRatio,
+      heightRatio: dragZoneDefaults.heightRatio
+    }, {
+      showStatus: true,
+      statusMessage: 'Preview reset to defaults'
+    });
+  }
+
+  function saveDragZoneValues() {
+    const values = dragZoneTunerState?.values || getCurrentDragZoneValues();
+    bridge?.sendWindowControl?.({
+      action: 'save_drag_zone_overrides',
+      dragZone: values
+    });
+    setDragZoneStatus('Saved to desktop-live2d.json');
+  }
+
+  function initDragZoneTuner() {
+    dragZoneTunerState = {
+      open: false,
+      values: getCurrentDragZoneValues()
+    };
+    syncDragZoneControls();
+    setDragZonePanelOpen(false);
+
+    dragZoneToggleElement?.addEventListener('click', () => {
+      if (!dragZoneTunerState?.open) {
+        setLayoutTunerOpen(false);
+      }
+      setDragZonePanelOpen(!dragZoneTunerState?.open);
+    });
+    dragZoneCloseElement?.addEventListener('click', () => {
+      setDragZonePanelOpen(false);
+    });
+    dragZoneResetElement?.addEventListener('click', () => {
+      resetDragZoneValues();
+    });
+    dragZoneSaveElement?.addEventListener('click', () => {
+      saveDragZoneValues();
+    });
+    dragZoneCenterXElement?.addEventListener('input', () => {
+      applyDragZoneValues({
+        ...(dragZoneTunerState?.values || getCurrentDragZoneValues()),
+        centerXRatio: roundToStep(dragZoneCenterXElement.value, 1) / 100
+      });
+    });
+    dragZoneCenterYElement?.addEventListener('input', () => {
+      applyDragZoneValues({
+        ...(dragZoneTunerState?.values || getCurrentDragZoneValues()),
+        centerYRatio: roundToStep(dragZoneCenterYElement.value, 1) / 100
+      });
+    });
+    dragZoneWidthElement?.addEventListener('input', () => {
+      applyDragZoneValues({
+        ...(dragZoneTunerState?.values || getCurrentDragZoneValues()),
+        widthRatio: roundToStep(dragZoneWidthElement.value, 1) / 100
+      });
+    });
+    dragZoneHeightElement?.addEventListener('input', () => {
+      applyDragZoneValues({
+        ...(dragZoneTunerState?.values || getCurrentDragZoneValues()),
+        heightRatio: roundToStep(dragZoneHeightElement.value, 1) / 100
+      });
+    });
+  }
+
+  function setBubbleVisible(visible) {
+    state.bubbleVisible = visible;
+    bubbleElement.classList.toggle('visible', visible);
+  }
+
+  function isPointInCenterDragZone(clientX, clientY) {
+    const dragZone = dragZoneTunerState?.values || getCurrentDragZoneValues();
+    const width = Math.max(1, window.innerWidth || 1);
+    const height = Math.max(1, window.innerHeight || 1);
+    const left = (dragZone.centerXRatio - dragZone.widthRatio / 2) * width;
+    const right = (dragZone.centerXRatio + dragZone.widthRatio / 2) * width;
+    const top = (dragZone.centerYRatio - dragZone.heightRatio / 2) * height;
+    const bottom = (dragZone.centerYRatio + dragZone.heightRatio / 2) * height;
+    return clientX >= left && clientX <= right && clientY >= top && clientY <= bottom;
+  }
+
+  function isPointInsideVisibleElement(element, clientX, clientY) {
+    if (!element || element.hidden) {
+      return false;
+    }
+    const style = window.getComputedStyle?.(element);
+    if (!style || style.display === 'none' || style.visibility === 'hidden') {
+      return false;
+    }
+    const rect = element.getBoundingClientRect?.();
+    if (!rect || rect.width <= 0 || rect.height <= 0) {
+      return false;
+    }
+    return clientX >= rect.left && clientX <= rect.right && clientY >= rect.top && clientY <= rect.bottom;
+  }
+
+  function isPointInInteractiveUi(clientX, clientY) {
+    const interactiveElements = [
+      document.getElementById('codex-capsule'),
+      mouthTunerToggleElement,
+      mouthTunerPanelElement,
+      resizeModeCloseElement,
+      layoutTunerToggleElement,
+      dragZoneToggleElement,
+      document.body.classList.contains('layout-tuner-open') ? document.getElementById('layout-tuner-panel') : null,
+      document.body.classList.contains('drag-zone-panel-open') ? document.getElementById('drag-zone-panel') : null,
+      chatPanelElement?.classList.contains('visible') ? chatPanelElement : null
+    ];
+    return interactiveElements.some((element) => isPointInsideVisibleElement(element, clientX, clientY));
+  }
+
+  function setWindowInteractivity(interactive) {
+    if (typeof bridge?.sendWindowInteractivity !== 'function') {
+      return;
+    }
+    const nextInteractive = Boolean(interactive);
+    if (lastWindowInteractivity === nextInteractive) {
+      return;
+    }
+    lastWindowInteractivity = nextInteractive;
+    bridge.sendWindowInteractivity({ interactive: nextInteractive });
+  }
+
+  function syncWindowInteractivityFromPointer(position = lastPointerPosition) {
+    if (state.resizeModeEnabled || dragPointerState) {
+      setWindowInteractivity(true);
+      return;
+    }
+    if (!position) {
+      setWindowInteractivity(false);
+      return;
+    }
+    setWindowInteractivity(
+      isPointInCenterDragZone(position.clientX, position.clientY)
+      || isPointInInteractiveUi(position.clientX, position.clientY)
+    );
+  }
+
+  function clamp(value, min, max) {
+    return Math.min(max, Math.max(min, value));
+  }
+
+  function lerp(min, max, t) {
+    const ratio = clamp(Number(t) || 0, 0, 1);
+    return min + (max - min) * ratio;
+  }
+
+  function emitRendererDebug(eventName, meta = {}) {
+    const event = String(eventName || '').trim().toLowerCase();
+    if (!event) {
+      return;
+    }
+    const payload = {
+      event,
+      timestamp: Date.now(),
+      ...meta
+    };
+    try {
+      console.log(`[renderer-debug] ${JSON.stringify(payload)}`);
+    } catch {
+      // ignore debug serialization errors
+    }
+  }
+
+  function positionBubbleNearModelHead() {
+    if (!bubbleLayerElement || !bubbleElement) {
+      return;
+    }
+
+    const stageSize = getStageSize();
+    const bubbleWidth = Math.max(120, bubbleElement.offsetWidth || 260);
+    const bubbleHeight = Math.max(36, bubbleElement.offsetHeight || 84);
+    const margin = 10;
+
+    let anchorX = stageSize.width * 0.46;
+    let anchorY = stageSize.height * 0.2;
+    const modelBounds = live2dModel?.getBounds?.();
+    if (
+      modelBounds
+      && Number.isFinite(modelBounds.x)
+      && Number.isFinite(modelBounds.y)
+      && Number.isFinite(modelBounds.width)
+      && Number.isFinite(modelBounds.height)
+      && modelBounds.width > 1
+      && modelBounds.height > 1
+    ) {
+      anchorX = modelBounds.x + modelBounds.width * 0.28;
+      anchorY = modelBounds.y + modelBounds.height * 0.14;
+    }
+
+    const nextLeft = clamp(anchorX - bubbleWidth - 12, margin, stageSize.width - bubbleWidth - margin);
+    const nextTop = clamp(anchorY - bubbleHeight - 14, margin, stageSize.height - bubbleHeight - margin);
+    bubbleLayerElement.style.left = `${Math.round(nextLeft)}px`;
+    bubbleLayerElement.style.top = `${Math.round(nextTop)}px`;
+  }
+
+  function syncChatStateSummary() {
+    state.chatPanelVisible = Boolean(chatPanelEnabled && chatPanelState?.visible);
+    state.chatHistorySize = Array.isArray(chatPanelState?.messages) ? chatPanelState.messages.length : 0;
+  }
+
+  function assertChatPanelEnabled() {
+    if (!chatPanelEnabled || !chatPanelState) {
+      throw createRpcError(-32005, 'chat panel is disabled');
+    }
+  }
+
+  function renderChatMessages() {
+    if (!chatPanelMessagesElement || !chatPanelState) {
+      return;
+    }
+
+    chatPanelMessagesElement.innerHTML = '';
+    const fragment = document.createDocumentFragment();
+    for (const message of chatPanelState.messages) {
+      const node = document.createElement('div');
+      node.className = `chat-message ${message.role}`;
+      node.textContent = message.text;
+      fragment.appendChild(node);
+    }
+    chatPanelMessagesElement.appendChild(fragment);
+    chatPanelMessagesElement.scrollTop = chatPanelMessagesElement.scrollHeight;
+
+    syncChatStateSummary();
+  }
+
+  function applyChatPanelVisibility() {
+    const visible = Boolean(chatPanelEnabled && chatPanelState?.visible);
+    const token = ++chatPanelTransitionToken;
+
+    if (chatPanelHideResizeTimer) {
+      clearTimeout(chatPanelHideResizeTimer);
+      chatPanelHideResizeTimer = null;
+    }
+    cancelPendingChatPanelShow();
+
+    if (visible) {
+      if (typeof bridge?.sendChatPanelVisibility === 'function' && lastReportedPanelVisible !== true) {
+        bridge.sendChatPanelVisibility({ visible: true });
+        lastReportedPanelVisible = true;
+      }
+      // Wait for resize (or timeout fallback) before reveal to avoid one-frame flicker.
+      revealChatPanelAfterResize(token);
+    } else {
+      chatPanelElement?.classList.remove('visible');
+      // Wait panel fade-out before shrinking the host window to keep transition smooth.
+      chatPanelHideResizeTimer = setTimeout(() => {
+        if (token !== chatPanelTransitionToken) {
+          return;
+        }
+        if (typeof bridge?.sendChatPanelVisibility === 'function' && lastReportedPanelVisible !== false) {
+          bridge.sendChatPanelVisibility({ visible: false });
+          lastReportedPanelVisible = false;
+        }
+        chatPanelHideResizeTimer = null;
+      }, CHAT_PANEL_HIDE_RESIZE_DELAY_MS);
+    }
+    syncChatStateSummary();
+  }
+
+  function setChatPanelVisible(visible) {
+    assertChatPanelEnabled();
+    const nextVisible = Boolean(visible);
+    if (Boolean(chatPanelState?.visible) === nextVisible) {
+      return { ok: true, visible: nextVisible };
+    }
+    chatPanelState = chatStateApi.setPanelVisible(chatPanelState, visible);
+    applyChatPanelVisibility();
+    return { ok: true, visible: chatPanelState.visible };
+  }
+
+  function toggleChatPanelVisible() {
+    if (!chatPanelEnabled || !chatPanelState) {
+      return { ok: false, visible: false };
+    }
+    return setChatPanelVisible(!chatPanelState.visible);
+  }
+
+  function appendChatMessage(params, fallbackRole = 'assistant') {
+    assertChatPanelEnabled();
+    chatPanelState = chatStateApi.appendMessage(chatPanelState, params, fallbackRole);
+    renderChatMessages();
+    return { ok: true, count: chatPanelState.messages.length };
+  }
+
+  function clearChatMessages() {
+    assertChatPanelEnabled();
+    chatPanelState = chatStateApi.clearMessages(chatPanelState);
+    renderChatMessages();
+    return { ok: true, count: 0 };
+  }
+
+  function showBubble(params) {
+    const text = String(params?.text || '').trim();
+    if (!text) {
+      throw createRpcError(-32602, 'chat.show requires non-empty text');
+    }
+
+    const durationMs = Number.isFinite(Number(params?.durationMs))
+      ? Math.max(500, Math.min(30000, Number(params.durationMs)))
+      : 5000;
+
+    bubbleElement.textContent = text;
+    setBubbleVisible(true);
+    window.requestAnimationFrame(() => {
+      positionBubbleNearModelHead();
+    });
+
+    if (hideBubbleTimer) {
+      clearTimeout(hideBubbleTimer);
+    }
+    hideBubbleTimer = setTimeout(() => {
+      setBubbleVisible(false);
+      hideBubbleTimer = null;
+    }, durationMs);
+
+    if (runtimeUiConfig?.chat?.bubble?.mirrorToPanel && chatPanelEnabled) {
+      appendChatMessage(
+        {
+          role: String(params?.role || 'assistant'),
+          text,
+          timestamp: Date.now(),
+          requestId: params?.requestId
+        },
+        'assistant'
+      );
+    }
+
+    return { ok: true, expiresAt: Date.now() + durationMs };
+  }
+
+  function setModelParam(params) {
+    if (!live2dModel || !state.modelLoaded) {
+      throw createRpcError(-32004, 'model not loaded');
+    }
+
+    const name = String(params?.name || '').trim();
+    const value = Number(params?.value);
+    if (!name || !Number.isFinite(value)) {
+      throw createRpcError(-32602, 'param.set requires { name, value:number }');
+    }
+
+    if (isMixableFaceParam(name)) {
+      const overlay = {};
+      if (name === 'ParamMouthForm') overlay.mouthForm = value;
+      if (name === 'ParamEyeLSmile') overlay.eyeSmileL = value;
+      if (name === 'ParamEyeRSmile') overlay.eyeSmileR = value;
+      if (name === 'ParamCheek') overlay.cheek = value;
+      setFaceBlendTarget(overlay);
+      return { ok: true, mixed: true };
+    }
+
+    const coreModel = live2dModel.internalModel?.coreModel;
+    if (!coreModel || typeof coreModel.setParameterValueById !== 'function') {
+      throw createRpcError(-32005, 'setParameterValueById is unavailable on this model runtime');
+    }
+
+    coreModel.setParameterValueById(name, value);
+    return { ok: true };
+  }
+
+  function setModelParamsBatch(params) {
+    const updates = Array.isArray(params?.updates) ? params.updates : [];
+    if (updates.length === 0) {
+      throw createRpcError(-32602, 'model.param.batchSet requires non-empty updates array');
+    }
+
+    const mixedFaceTarget = {};
+    const directUpdates = [];
+
+    for (const update of updates) {
+      const name = String(update?.name || '').trim();
+      const value = Number(update?.value);
+      if (isMixableFaceParam(name) && Number.isFinite(value)) {
+        if (name === 'ParamMouthForm') mixedFaceTarget.mouthForm = value;
+        if (name === 'ParamEyeLSmile') mixedFaceTarget.eyeSmileL = value;
+        if (name === 'ParamEyeRSmile') mixedFaceTarget.eyeSmileR = value;
+        if (name === 'ParamCheek') mixedFaceTarget.cheek = value;
+        continue;
+      }
+      directUpdates.push(update);
+    }
+
+    if (Object.keys(mixedFaceTarget).length > 0) {
+      setFaceBlendTarget(mixedFaceTarget);
+    }
+    for (const update of directUpdates) {
+      setModelParam(update);
+    }
+    return {
+      ok: true,
+      applied: updates.length
+    };
+  }
+
+  function ensureActionExecutionMutex() {
+    if (actionExecutionMutex) {
+      return actionExecutionMutex;
+    }
+
+    if (typeof actionMutexApi?.createLive2dActionMutex === 'function') {
+      actionExecutionMutex = actionMutexApi.createLive2dActionMutex();
+      return actionExecutionMutex;
+    }
+
+    actionExecutionMutex = {
+      runExclusive: async (task) => task()
+    };
+    return actionExecutionMutex;
+  }
+
+  async function runActionWithMutex(task) {
+    const mutex = ensureActionExecutionMutex();
+    if (!mutex || typeof mutex.runExclusive !== 'function') {
+      return task();
+    }
+    return mutex.runExclusive(task);
+  }
+
+  function playModelMotionRaw(params) {
+    modelActions.releaseMotion();
+    if (!live2dModel || !state.modelLoaded) {
+      throw createRpcError(-32004, 'model not loaded');
+    }
+
+    const group = String(params?.group || '').trim();
+    if (!group) {
+      throw createRpcError(-32602, 'model.motion.play requires non-empty group');
+    }
+
+    const hasIndex = params && Object.prototype.hasOwnProperty.call(params, 'index');
+    const index = Number(params?.index);
+    if (hasIndex && !Number.isInteger(index)) {
+      throw createRpcError(-32602, 'model.motion.play index must be integer');
+    }
+
+    if (typeof live2dModel.motion !== 'function') {
+      throw createRpcError(-32005, 'motion() is unavailable on this model runtime');
+    }
+
+    if (hasIndex) {
+      live2dModel.motion(group, index);
+    } else {
+      live2dModel.motion(group);
+    }
+
+    return {
+      ok: true,
+      group,
+      index: hasIndex ? index : null
+    };
+  }
+
+  function setModelExpressionRaw(params) {
+    if (!live2dModel || !state.modelLoaded) {
+      throw createRpcError(-32004, 'model not loaded');
+    }
+
+    const name = String(params?.name || '').trim();
+    if (!name) {
+      throw createRpcError(-32602, 'model.expression.set requires non-empty name');
+    }
+
+    setFaceBlendTarget(mapExpressionNameToFaceBlendTarget(name), { replace: true });
+
+    if (typeof live2dModel.expression === 'function') {
+      live2dModel.expression(name);
+      return { ok: true, name };
+    }
+
+    const expressionManager = live2dModel.internalModel?.motionManager?.expressionManager;
+    if (expressionManager && typeof expressionManager.setExpression === 'function') {
+      expressionManager.setExpression(name);
+      return { ok: true, name };
+    }
+
+    throw createRpcError(-32005, 'expression() is unavailable on this model runtime');
+  }
+
+  function resetModelExpressionRaw() {
+    if (!live2dModel || !state.modelLoaded) {
+      return { ok: false, skipped: true, reason: 'model_not_loaded' };
+    }
+
+    resetFaceBlendTarget();
+
+    if (typeof live2dModel.resetExpression === 'function') {
+      live2dModel.resetExpression();
+      return { ok: true };
+    }
+
+    const expressionManager = live2dModel.internalModel?.motionManager?.expressionManager;
+    if (expressionManager && typeof expressionManager.resetExpression === 'function') {
+      expressionManager.resetExpression();
+      return { ok: true };
+    }
+
+    return { ok: false, skipped: true, reason: 'reset_expression_unavailable' };
+  }
+
+  function resetModelMouthPoseRaw() {
+    const basePose = getDefaultMouthBasePose();
+    return applyCompositeFacePoseToModel({
+      mouthOpen: basePose.mouthOpen,
+      mouthForm: basePose.mouthForm
+    });
+  }
+
+  async function playModelMotion(params) {
+    return runActionWithMutex(() => playModelMotionRaw(params));
+  }
+
+  async function setModelExpression(params) {
+    return runActionWithMutex(() => setModelExpressionRaw(params));
+  }
+
+  function ensureActionQueuePlayer() {
+    if (actionQueuePlayer) {
+      return actionQueuePlayer;
+    }
+    const Player = actionQueueApi?.Live2dActionQueuePlayer;
+    if (typeof Player !== 'function') {
+      throw createRpcError(-32005, 'Live2dActionQueuePlayer runtime is unavailable');
+    }
+    if (!actionExecutor) {
+      if (typeof actionExecutorApi?.createLive2dActionExecutor !== 'function') {
+        throw createRpcError(-32005, 'Live2dActionExecutor runtime is unavailable');
+      }
+      const runtimeActionQueueConfig = runtimeUiConfig?.actionQueue || {};
+      const idleAction = runtimeActionQueueConfig.idleFallbackEnabled === false
+        ? null
+        : (runtimeActionQueueConfig.idleAction || null);
+      actionExecutor = actionExecutorApi.createLive2dActionExecutor({
+        setExpression: setModelExpressionRaw,
+        playMotion: playModelMotionRaw,
+        setParamBatch: setModelParamsBatch,
+        presetConfig: runtimeLive2dPresets || {},
+        createError: createRpcError
+      });
+      actionQueuePlayer = new Player({
+        executeAction: async (action) => {
+          await actionExecutor(action);
+        },
+        afterIdleAction: async () => {
+          resetModelExpressionRaw();
+          resetModelMouthPoseRaw();
+        },
+        maxQueueSize: Number(runtimeActionQueueConfig.maxQueueSize) || 120,
+        overflowPolicy: runtimeActionQueueConfig.overflowPolicy || 'drop_oldest',
+        idleAction,
+        mutex: ensureActionExecutionMutex(),
+        onTelemetry: (payload) => {
+          bridge?.sendActionTelemetry?.(payload);
+        },
+        logger: console
+      });
+      return actionQueuePlayer;
+    }
+    throw createRpcError(-32005, 'live2d action subsystem init failed');
+  }
+
+  function getState() {
+    syncChatStateSummary();
+    return {
+      modelLoaded: state.modelLoaded,
+      modelName: state.modelName,
+      bubbleVisible: state.bubbleVisible,
+      chatPanelVisible: state.chatPanelVisible,
+      chatHistorySize: state.chatHistorySize,
+      lastError: state.lastError,
+      layout: state.layout,
+      windowState: state.windowState,
+      resizeModeEnabled: state.resizeModeEnabled,
+      debug: {
+        mouthOverride: {
+          enabled: externalMouthOverrideState.enabled === true,
+          values: normalizeMouthTunerValues(externalMouthOverrideState.values)
+        },
+        mouthTuner: {
+          visible: document.body.classList.contains('mouth-tuner-visible'),
+          open: mouthTunerState.open === true,
+          enabled: mouthTunerState.enabled === true,
+          values: normalizeMouthTunerValues(mouthTunerState.values)
+        }
+      }
+    };
+  }
+
+  function initChatPanel(config) {
+    if (!chatStateApi) {
+      throw new Error('ChatPanelState runtime is unavailable');
+    }
+
+    const panelConfig = config?.panel || {};
+    chatPanelEnabled = Boolean(panelConfig.enabled);
+
+    chatPanelState = chatStateApi.createInitialState({
+      defaultVisible: panelConfig.defaultVisible,
+      maxMessages: panelConfig.maxMessages,
+      inputEnabled: panelConfig.inputEnabled
+    });
+
+    if (chatPanelElement) {
+      const width = Number(panelConfig.width);
+      const height = Number(panelConfig.height);
+      if (Number.isFinite(width) && width > 0) {
+        chatPanelElement.style.width = `${width}px`;
+      }
+      if (Number.isFinite(height) && height > 0) {
+        chatPanelElement.style.height = `${height}px`;
+      }
+    }
+
+    resizeModeCloseElement?.addEventListener('click', () => {
+      bridge?.sendWindowControl?.({ action: 'close_resize_mode' });
+    });
+
+    if (!chatPanelEnabled) {
+      chatPanelElement?.remove();
+      syncChatStateSummary();
+      return;
+    }
+
+    if (chatComposerElement) {
+      chatComposerElement.style.display = chatPanelState.inputEnabled ? 'flex' : 'none';
+    }
+
+    if (chatInputElement) {
+      chatInputElement.disabled = !chatPanelState.inputEnabled;
+    }
+    if (chatSendElement) {
+      chatSendElement.disabled = !chatPanelState.inputEnabled;
+    }
+    petHideElement?.addEventListener('click', () => {
+      bridge?.sendWindowControl?.({ action: 'hide' });
+    });
+    petCloseElement?.addEventListener('click', () => {
+      bridge?.sendWindowControl?.({ action: 'close_pet' });
+    });
+
+    renderChatMessages();
+    applyChatPanelVisibility();
+
+    const submitInput = () => {
+      if (!chatPanelState?.inputEnabled) {
+        return;
+      }
+      const text = String(chatInputElement?.value || '').trim();
+      if (!text) {
+        return;
+      }
+
+      const payload = {
+        role: 'user',
+        text,
+        timestamp: Date.now(),
+        source: 'chat-panel'
+      };
+
+      appendChatMessage(payload, 'user');
+      if (chatInputElement) {
+        chatInputElement.value = '';
+      }
+      bridge?.sendChatInput?.(payload);
+    };
+
+    chatSendElement?.addEventListener('click', submitInput);
+    chatInputElement?.addEventListener('compositionstart', () => {
+      chatInputComposing = true;
+    });
+    chatInputElement?.addEventListener('compositionend', () => {
+      chatInputComposing = false;
+    });
+    chatInputElement?.addEventListener('blur', () => {
+      chatInputComposing = false;
+    });
+    chatInputElement?.addEventListener('keydown', (event) => {
+      if (event.key !== 'Enter') {
+        return;
+      }
+      const composing = typeof interactionApi?.isImeComposingEvent === 'function'
+        ? interactionApi.isImeComposingEvent(event, chatInputComposing)
+        : Boolean(event?.isComposing || Number(event?.keyCode) === 229 || chatInputComposing);
+      if (composing) {
+        return;
+      }
+      event.preventDefault();
+      submitInput();
+    });
+  }
+
+  async function initPixi() {
+    const PIXI = window.PIXI;
+    if (!PIXI) {
+      throw new Error('PIXI global is not available');
+    }
+
+    const renderConfig = runtimeUiConfig?.render || {};
+    const resolutionScale = Number(renderConfig.resolutionScale) || 1;
+    const maxDevicePixelRatio = Number(renderConfig.maxDevicePixelRatio) || 2;
+    const antialias = Boolean(renderConfig.antialias);
+    const resolution = Math.max(1, Math.min(maxDevicePixelRatio, (Number(window.devicePixelRatio) || 1) * resolutionScale));
+    const rendererOptions = {
+      transparent: true,
+      resizeTo: stageContainer,
+      antialias,
+      autoDensity: true,
+      resolution,
+      powerPreference: 'high-performance'
+    };
+
+    const supportsAsyncInit = typeof PIXI.Application?.prototype?.init === 'function';
+    const app = supportsAsyncInit
+      ? new PIXI.Application()
+      : new PIXI.Application(rendererOptions);
+
+    if (typeof app.init === 'function') {
+      await app.init({
+        ...rendererOptions,
+        backgroundAlpha: 0
+      });
+    }
+
+    const canvas = app.canvas || app.view;
+    if (!canvas) {
+      throw new Error('PIXI canvas/view is unavailable');
+    }
+
+    stageContainer.appendChild(canvas);
+    pixiApp = app;
+    bindWindowDragGesture(canvas);
+  }
+
+  function resolveLive2dConstructor() {
+    return window.PIXI?.live2d?.Live2DModel
+      || window.Live2DModel
+      || window.PIXI?.Live2DModel
+      || null;
+  }
+
+  async function loadModel(modelRelativePath, modelName) {
+    const Live2DModel = resolveLive2dConstructor();
+    if (!Live2DModel || typeof Live2DModel.from !== 'function') {
+      throw new Error('Live2DModel runtime is unavailable');
+    }
+
+    behavior.modelChanged();
+    state.modelLoaded = false;
+    modelActions.changed();
+    const modelUrl = new URL(modelRelativePath, window.location.href).toString();
+    const previousModel = live2dModel;
+    try {
+      live2dModel = await Live2DModel.from(modelUrl);
+    } catch (error) {
+      state.modelLoaded = Boolean(previousModel);
+      throw error;
+    }
+    if (previousModel) {
+      pixiApp.stage.removeChild(previousModel);
+      previousModel.destroy();
+    }
+    stableModelScale = null;
+    stableModelPose = null;
+    modelBaseBounds = null;
+    live2dModel.internalModel?.motionManager?.on('motionStart', () => modelActions.releaseMotion());
+    bindModelInteraction();
+
+    pixiApp.stage.addChild(live2dModel);
+    const initialBounds = live2dModel.getLocalBounds?.();
+    if (
+      initialBounds
+      && Number.isFinite(initialBounds.x)
+      && Number.isFinite(initialBounds.y)
+      && Number.isFinite(initialBounds.width)
+      && Number.isFinite(initialBounds.height)
+      && initialBounds.width > 0
+      && initialBounds.height > 0
+    ) {
+      modelBaseBounds = {
+        x: initialBounds.x,
+        y: initialBounds.y,
+        width: initialBounds.width,
+        height: initialBounds.height
+      };
+    }
+    applyAdaptiveLayout();
+    window.addEventListener('resize', scheduleAdaptiveLayout, { passive: true });
+
+    state.modelLoaded = true;
+    state.modelName = modelName || null;
+    resetModelExpressionRaw();
+    resetModelMouthPoseRaw();
+    bindPersistentMouthOverrideHook();
+  }
+
+  function bindModelInteraction() {
+    if (!live2dModel || typeof live2dModel.on !== 'function') {
+      return;
+    }
+
+    if ('eventMode' in live2dModel) {
+      live2dModel.eventMode = 'static';
+    }
+    if ('interactive' in live2dModel) {
+      live2dModel.interactive = true;
+    }
+    live2dModel.on('pointertap', () => {
+      if (state.resizeModeEnabled) {
+        return;
+      }
+      const now = Date.now();
+      if (now < suppressModelTapUntil) {
+        return;
+      }
+      if (typeof modelTapToggleGate?.tryEnter === 'function' && !modelTapToggleGate.tryEnter()) {
+        return;
+      }
+      if (!chatPanelEnabled) {
+        bridge?.sendChatPanelToggle?.({ source: 'avatar-window' });
+        return;
+      }
+      toggleChatPanelVisible();
+    });
+  }
+
+  function bindWindowDragGesture(targetElement) {
+    if (!targetElement || typeof bridge?.sendWindowDrag !== 'function') {
+      return;
+    }
+
+    const moveThresholdPx = 6;
+    const resetDragState = () => {
+      dragPointerState = null;
+      syncWindowInteractivityFromPointer();
+    };
+
+    targetElement.addEventListener('pointerdown', (event) => {
+      if (event.button !== 0) {
+        return;
+      }
+      dragPointerState = {
+        pointerId: event.pointerId,
+        startClientX: event.clientX,
+        startClientY: event.clientY,
+        startScreenX: event.screenX,
+        startScreenY: event.screenY,
+        startWindowWidth: Number(state.windowState?.width) || window.innerWidth || 460,
+        dragging: false
+      };
+      if (typeof targetElement.setPointerCapture === 'function') {
+        targetElement.setPointerCapture(event.pointerId);
+      }
+      setWindowInteractivity(true);
+      if (state.resizeModeEnabled) {
+        event.preventDefault();
+        return;
+      }
+      bridge.sendWindowDrag({
+        action: 'start',
+        screenX: event.screenX,
+        screenY: event.screenY
+      });
+    });
+
+    targetElement.addEventListener('pointermove', (event) => {
+      if (!dragPointerState || event.pointerId !== dragPointerState.pointerId) {
+        return;
+      }
+      const deltaX = event.clientX - dragPointerState.startClientX;
+      const deltaY = event.clientY - dragPointerState.startClientY;
+      const moved = Math.hypot(deltaX, deltaY);
+      if (!dragPointerState.dragging && moved >= moveThresholdPx) {
+        dragPointerState.dragging = true;
+      }
+      if (!dragPointerState.dragging) {
+        return;
+      }
+      if (state.resizeModeEnabled) {
+        const deltaWidth = dragPointerState.startScreenX - event.screenX;
+        requestResizeModeWindowFit({
+          requestedWidth: dragPointerState.startWindowWidth + deltaWidth,
+          persist: false
+        });
+      } else {
+        bridge.sendWindowDrag({
+          action: 'move',
+          screenX: event.screenX,
+          screenY: event.screenY
+        });
+      }
+      event.preventDefault();
+    });
+
+    const completeDrag = (event) => {
+      if (!dragPointerState || event.pointerId !== dragPointerState.pointerId) {
+        return;
+      }
+      if (!state.resizeModeEnabled) {
+        bridge.sendWindowDrag({
+          action: 'end',
+          screenX: event.screenX,
+          screenY: event.screenY
+        });
+      } else if (dragPointerState.dragging) {
+        requestResizeModeWindowFit({
+          requestedWidth: lastResizeModeRequest?.width || Number(state.windowState?.width) || dragPointerState.startWindowWidth,
+          persist: true
+        });
+      }
+      if (dragPointerState.dragging) {
+        suppressModelTap(MODEL_TAP_SUPPRESS_AFTER_DRAG_MS);
+      }
+      if (typeof targetElement.releasePointerCapture === 'function') {
+        try {
+          targetElement.releasePointerCapture(event.pointerId);
+        } catch {
+          // ignore pointer capture release errors on fast close/cancel
+        }
+      }
+      resetDragState();
+    };
+
+    targetElement.addEventListener('pointerup', completeDrag);
+    targetElement.addEventListener('pointercancel', completeDrag);
+  }
+
+  function getStageSize() {
+    const rendererWidth = pixiApp?.renderer?.screen?.width;
+    const rendererHeight = pixiApp?.renderer?.screen?.height;
+    return {
+      width: rendererWidth || window.innerWidth || 640,
+      height: rendererHeight || window.innerHeight || 720
+    };
+  }
+
+  function getResizeModeBaseWindowSize() {
+    const baseWidth = Math.max(
+      1,
+      Number(resizeModeBaseWindowSize?.width)
+        || Number(state.windowState?.defaultWidth)
+        || Number(state.windowState?.width)
+        || window.innerWidth
+        || 460
+    );
+    const baseHeight = Math.max(
+      1,
+      Number(resizeModeBaseWindowSize?.height)
+        || Number(state.windowState?.defaultHeight)
+        || Number(state.windowState?.height)
+        || window.innerHeight
+        || 620
+    );
+    return {
+      baseWidth,
+      baseHeight,
+      aspectRatio: Number(resizeModeBaseWindowSize?.aspectRatio) || Number(state.windowState?.aspectRatio) || (baseWidth / baseHeight)
+    };
+  }
+
+  function getResizeModeWindowScaleFactor() {
+    const { baseWidth, baseHeight } = getResizeModeBaseWindowSize();
+    const currentWidth = Math.max(1, Number(state.windowState?.width) || window.innerWidth || baseWidth);
+    const currentHeight = Math.max(1, Number(state.windowState?.height) || window.innerHeight || baseHeight);
+    return Math.max(currentWidth / baseWidth, currentHeight / baseHeight);
+  }
+
+  function computeResizeModeReferenceLayout(bounds, layoutConfig) {
+    if (!window.Live2DLayout?.computeModelLayout) {
+      return null;
+    }
+    const { baseWidth, baseHeight } = getResizeModeBaseWindowSize();
+    return window.Live2DLayout.computeModelLayout({
+      stageWidth: baseWidth,
+      stageHeight: Math.max(1,baseHeight - (window.innerHeight - stageContainer.clientHeight)),
+      boundsX: bounds.x,
+      boundsY: bounds.y,
+      boundsWidth: bounds.width,
+      boundsHeight: bounds.height,
+      ...layoutConfig
+    });
+  }
+
+  function clampResizeModeWindowWidth(requestedWidth) {
+    const { baseWidth, baseHeight, aspectRatio } = getResizeModeBaseWindowSize();
+    const minWidth = Number(state.windowState?.minWidth) || 180;
+    const minHeight = Number(state.windowState?.minHeight) || 260;
+    const maxWidth = Number(state.windowState?.maxWidth) || 900;
+    const maxHeight = Number(state.windowState?.maxHeight) || 1400;
+    const safeAspectRatio = Number(aspectRatio) || (baseWidth / baseHeight);
+    const minAllowedWidth = Math.max(minWidth, Math.ceil(minHeight * safeAspectRatio));
+    const maxAllowedWidth = Math.min(maxWidth, Math.floor(maxHeight * safeAspectRatio));
+    return clamp(Number(requestedWidth) || baseWidth, minAllowedWidth, maxAllowedWidth);
+  }
+
+  function computeResizeModeWindowSize({ requestedWidth }) {
+    const { baseWidth, baseHeight, aspectRatio } = getResizeModeBaseWindowSize();
+    const safeAspectRatio = Number(aspectRatio) || (baseWidth / baseHeight);
+    const safeWidth = clampResizeModeWindowWidth(requestedWidth);
+    return {
+      width: Math.max(1, Math.round(safeWidth)),
+      height: Math.max(1, Math.round(safeWidth / safeAspectRatio))
+    };
+  }
+
+  function requestResizeModeWindowFit({ requestedWidth, persist = false }) {
+    const nextSize = computeResizeModeWindowSize({ requestedWidth });
+    const last = lastResizeModeRequest;
+    const changed = !last
+      || Math.abs(last.width - nextSize.width) >= 2
+      || Math.abs(last.height - nextSize.height) >= 2
+      || persist;
+    if (!changed) {
+      return;
+    }
+    lastResizeModeRequest = nextSize;
+    requestWindowResize({
+      action: 'set',
+      source: 'resize-drag',
+      width: nextSize.width,
+      height: nextSize.height,
+      persist
+    });
+  }
+
+  function applyAdaptiveLayout() {
+    if (!live2dModel || !window.Live2DLayout?.computeModelLayout) return;
+    const bounds = modelBaseBounds || live2dModel.getLocalBounds?.();
+    if (!bounds || !Number.isFinite(bounds.width) || !Number.isFinite(bounds.height)) {
+      return;
+    }
+
+    const stageSize = getStageSize();
+    const layoutConfig = runtimeUiConfig?.layout || {};
+    const lockScaleOnResize = layoutConfig.lockScaleOnResize !== false;
+    const lockPositionOnResize = layoutConfig.lockPositionOnResize !== false;
+    const layout = window.Live2DLayout.computeModelLayout({
+      stageWidth: stageSize.width,
+      stageHeight: stageSize.height,
+      boundsX: bounds.x,
+      boundsY: bounds.y,
+      boundsWidth: bounds.width,
+      boundsHeight: bounds.height,
+      ...layoutConfig
+    });
+    const resizeModeReferenceLayout = state.resizeModeEnabled
+      ? (computeResizeModeReferenceLayout(bounds, layoutConfig) || layout)
+      : null;
+
+    if (stableModelScale === null || !Number.isFinite(stableModelScale)) {
+      stableModelScale = layout.scale;
+    }
+    if (!state.resizeModeEnabled) {
+      resizeModeScaleFactor = 1;
+      lastResizeModeRequest = null;
+      stableModelScale = layout.scale;
+    }
+
+    const shouldFollowWindowScale = !lockScaleOnResize;
+    const nextScale = state.resizeModeEnabled
+      ? resizeModeReferenceLayout.scale * getResizeModeWindowScaleFactor()
+      : (shouldFollowWindowScale ? layout.scale : Math.min(stableModelScale, layout.scale));
+    if (!state.resizeModeEnabled && shouldFollowWindowScale) {
+      stableModelScale = layout.scale;
+    }
+
+    if (
+      !stableModelPose
+      || !Number.isFinite(stableModelPose.positionX)
+      || !Number.isFinite(stableModelPose.positionY)
+      || !Number.isFinite(stableModelPose.stageWidth)
+      || !Number.isFinite(stableModelPose.stageHeight)
+    ) {
+      stableModelPose = {
+        positionX: layout.positionX,
+        positionY: layout.positionY,
+        stageWidth: stageSize.width,
+        stageHeight: stageSize.height
+      };
+    }
+
+    let nextPositionX = state.resizeModeEnabled
+      ? resizeModeReferenceLayout.positionX * getResizeModeWindowScaleFactor()
+      : layout.positionX;
+    let nextPositionY = state.resizeModeEnabled
+      ? resizeModeReferenceLayout.positionY * getResizeModeWindowScaleFactor()
+      : layout.positionY;
+    if (!state.resizeModeEnabled && lockPositionOnResize) {
+      const deltaWidth = stageSize.width - stableModelPose.stageWidth;
+      const deltaHeight = stageSize.height - stableModelPose.stageHeight;
+      nextPositionX = stableModelPose.positionX + deltaWidth;
+      nextPositionY = stableModelPose.positionY + deltaHeight;
+      stableModelPose = {
+        positionX: nextPositionX,
+        positionY: nextPositionY,
+        stageWidth: stageSize.width,
+        stageHeight: stageSize.height
+      };
+    } else {
+      stableModelPose = {
+        positionX: layout.positionX,
+        positionY: layout.positionY,
+        stageWidth: stageSize.width,
+        stageHeight: stageSize.height
+      };
+    }
+
+    const clampedPose = typeof window.Live2DLayout?.clampModelPositionToViewport === 'function'
+      ? window.Live2DLayout.clampModelPositionToViewport({
+        stageWidth: stageSize.width,
+        stageHeight: stageSize.height,
+        positionX: nextPositionX,
+        positionY: nextPositionY,
+        scale: nextScale,
+        boundsX: bounds.x,
+        boundsY: bounds.y,
+        boundsWidth: bounds.width,
+        boundsHeight: bounds.height,
+        pivotX: state.resizeModeEnabled ? resizeModeReferenceLayout.pivotX : layout.pivotX,
+        pivotY: state.resizeModeEnabled ? resizeModeReferenceLayout.pivotY : layout.pivotY,
+        visibleMarginLeft: Number(layoutConfig.visibleMarginLeft),
+        visibleMarginRight: Number(layoutConfig.visibleMarginRight),
+        visibleMarginTop: Number(layoutConfig.visibleMarginTop),
+        visibleMarginBottom: Number(layoutConfig.visibleMarginBottom)
+      })
+      : null;
+    if (clampedPose) {
+      nextPositionX = clampedPose.positionX;
+      nextPositionY = clampedPose.positionY;
+      stableModelPose = {
+        positionX: nextPositionX,
+        positionY: nextPositionY,
+        stageWidth: stageSize.width,
+        stageHeight: stageSize.height
+      };
+    }
+
+    if (
+      typeof live2dModel.scale?.set === 'function'
+      && shouldUpdate2DTransform(live2dModel.scale?.x, live2dModel.scale?.y, nextScale, nextScale, 1e-5)
+    ) {
+      live2dModel.scale.set(nextScale);
+    }
+    if (
+      typeof live2dModel.pivot?.set === 'function'
+      && shouldUpdate2DTransform(
+        live2dModel.pivot?.x,
+        live2dModel.pivot?.y,
+        state.resizeModeEnabled ? resizeModeReferenceLayout.pivotX : layout.pivotX,
+        state.resizeModeEnabled ? resizeModeReferenceLayout.pivotY : layout.pivotY,
+        1e-5
+      )
+    ) {
+      live2dModel.pivot.set(
+        state.resizeModeEnabled ? resizeModeReferenceLayout.pivotX : layout.pivotX,
+        state.resizeModeEnabled ? resizeModeReferenceLayout.pivotY : layout.pivotY
+      );
+    }
+    if (
+      typeof live2dModel.position?.set === 'function'
+      && shouldUpdate2DTransform(live2dModel.position?.x, live2dModel.position?.y, nextPositionX, nextPositionY, 1e-5)
+    ) {
+      live2dModel.position.set(nextPositionX, nextPositionY);
+    }
+
+    state.layout = {
+      scale: nextScale,
+      positionX: nextPositionX,
+      positionY: nextPositionY,
+      pivotX: state.resizeModeEnabled ? resizeModeReferenceLayout.pivotX : layout.pivotX,
+      pivotY: state.resizeModeEnabled ? resizeModeReferenceLayout.pivotY : layout.pivotY,
+      ...layout.debug
+    };
+
+    if (state.bubbleVisible) {
+      positionBubbleNearModelHead();
+    }
+
+    const worldBounds = live2dModel.getBounds?.();
+    if (
+      worldBounds
+      && Number.isFinite(worldBounds.x)
+      && Number.isFinite(worldBounds.y)
+      && Number.isFinite(worldBounds.width)
+      && Number.isFinite(worldBounds.height)
+      && worldBounds.width > 4
+      && worldBounds.height > 4
+      && !state.resizeModeEnabled
+      && typeof bridge?.sendModelBounds === 'function'
+    ) {
+      const payload = {
+        x: Math.round(worldBounds.x),
+        y: Math.round(worldBounds.y),
+        width: Math.round(worldBounds.width),
+        height: Math.round(worldBounds.height),
+        stageWidth: Math.round(stageSize.width),
+        stageHeight: Math.round(stageSize.height)
+      };
+      const prev = lastReportedModelBounds;
+      const changed = !prev
+        || Math.abs(prev.x - payload.x) >= 2
+        || Math.abs(prev.y - payload.y) >= 2
+        || Math.abs(prev.width - payload.width) >= 2
+        || Math.abs(prev.height - payload.height) >= 2;
+      if (changed) {
+        lastReportedModelBounds = payload;
+        bridge.sendModelBounds(payload);
+      }
+    }
+  }
+
+  function scheduleAdaptiveLayout() {
+    if (layoutRafToken) {
+      return;
+    }
+    layoutRafToken = window.requestAnimationFrame(() => {
+      layoutRafToken = 0;
+      applyAdaptiveLayout();
+    });
+  }
+
+  const modelActions = window.Live2dModelActions.createModelActions({
+    getModel: () => state.modelLoaded ? live2dModel : null,
+    getName: () => state.modelName,
+    mutex: ensureActionExecutionMutex(),
+    blocked: () => Boolean(dragPointerState || state.resizeModeEnabled ||
+      Date.now() - lastActivityInteraction < 2000 || actionQueuePlayer?.snapshot().loopRunning),
+    setFace: name => { activityExpression = false; setFaceBlendTarget(mapExpressionNameToFaceBlendTarget(name), { replace: true }); },
+    reset: () => { activityExpression = false; return resetModelExpressionRaw(); }
+  });
+  let avatarVisible = false;
+  const behavior = window.Live2dBehavior.createBehaviorEngine({ actions:modelActions,
+    visible: () => state.modelLoaded && avatarVisible });
+  window.addEventListener('pointerdown', () => { behavior.interaction(); modelActions.yieldToInteraction(); }, { capture:true, passive:true });
+  window.addEventListener('pagehide', () => behavior.dispose(), { once:true });
+  bridge?.onControlCancelled(id => { modelActions.cancel(id); behavior.cancel(id); });
+  bridge?.onControlPriority(priority => { modelActions.setPriority(priority); behavior.setRecording(priority.recording); });
+  bridge?.onBehavior(message => {
+    if (Object.hasOwn(message,'visible')) {
+      avatarVisible = message.visible;
+      if (!avatarVisible) behavior.interaction();
+    }
+    if (message.config) behavior.configure(message.config);
+    if (Object.hasOwn(message,'session')) behavior.focus(message.session);
+    if (Object.hasOwn(message,'runtime')) behavior.runtime(message.runtime);
+    if (message.interaction) behavior.interaction();
+  });
+
+  async function handleInvoke(payload) {
+    const { requestId, method, params } = payload || {};
+
+    try {
+      let result;
+      if (['live2d_list_actions', 'live2d_play_motion', 'live2d_set_expression', 'live2d_reset_expression'].includes(method)) {
+        result = await modelActions.invoke(payload);
+      } else if (method === 'live2d_set_mood') {
+        behavior.configure(params.config);
+        result = await behavior.propose(params.mood, params.explicit ? 'explicit' : 'llm',
+          { duration:params.duration_ms, id:requestId, revision:params.revision, expiresAt:Math.min(payload.expiresAt,params.expires) });
+      } else if (method === 'behavior.status') {
+        result = { ...behavior.snapshot(), avatarVisible, catalog:await modelActions.invoke({ method:'live2d_list_actions' }) };
+      } else if (method === 'behavior.reset' || method === 'behavior.clearHistory') {
+        if (method === 'behavior.reset') behavior.reset();
+        else behavior.clearHistory();
+        result = { ok:true };
+      } else if (method === 'state.get') {
+        result = getState();
+      } else if (method === 'debug.mouthOverride.set') {
+        result = setExternalMouthOverride(params);
+      } else if (method === 'param.set' || method === 'model.param.set') {
+        result = setModelParam(params);
+      } else if (method === 'model.param.batchSet') {
+        result = setModelParamsBatch(params);
+      } else if (method === 'activity.reaction') {
+        const mutex = ensureActionExecutionMutex();
+        const manager = live2dModel?.internalModel?.motionManager;
+        const { runActivityReaction, activityBlocked } = window.Live2dActivityGuard;
+        const busy = () => activityBlocked({
+          modelLoaded: state.modelLoaded,
+          dragging: dragPointerState, resizeMode: state.resizeModeEnabled,
+          sinceInteraction: Date.now() - lastActivityInteraction,
+          queueRunning: actionQueuePlayer?.snapshot().loopRunning,
+          motionPriority: Math.max(manager?.state?.currentPriority ?? 0, manager?.state?.reservePriority ?? 0)
+        });
+        result = await runActivityReaction({ mutex, blocked: busy, apply: async () => {
+          let played = false;
+          if (params?.motion && typeof live2dModel.motion === 'function') {
+            // Idle priority leaves normal user and agent motions in control.
+            played = await live2dModel.motion(params.motion, 0, 1);
+            if (busy()) return { ok: false, skipped: true };
+          }
+          const reset = params?.clearExpression && activityExpression;
+          if (reset) resetModelExpressionRaw();
+          if (params?.expression) setModelExpressionRaw({ name: params.expression });
+          activityExpression = Boolean(params?.expression) || (!reset && activityExpression);
+          return { ok: true, acted: Boolean(played || params?.expression || reset) };
+        } });
+      } else if (method === 'model.motion.play') {
+        result = await playModelMotion(params);
+      } else if (method === 'model.expression.set') {
+        activityExpression = false;
+        result = await setModelExpression(params);
+      } else if (method === 'chat.show' || method === 'chat.bubble.show') {
+        result = showBubble(params);
+      } else if (method === 'chat.panel.show') {
+        result = setChatPanelVisible(true);
+      } else if (method === 'chat.panel.hide') {
+        result = setChatPanelVisible(false);
+      } else if (method === 'chat.panel.append') {
+        result = appendChatMessage(params, 'assistant');
+      } else if (method === 'chat.panel.clear') {
+        result = clearChatMessages();
+      } else if (method === 'live2d.action.enqueue') {
+        activityExpression = false;
+        if (!actionMessageApi || typeof actionMessageApi.normalizeLive2dActionMessage !== 'function') {
+          throw createRpcError(-32005, 'Live2DActionMessage runtime is unavailable');
+        }
+        const normalized = actionMessageApi.normalizeLive2dActionMessage(params);
+        if (!normalized.ok) {
+          throw createRpcError(-32602, normalized.error);
+        }
+        const player = ensureActionQueuePlayer();
+        result = player.enqueue(normalized.value);
+      } else if (method === 'server_event_forward') {
+        const { name, data } = params || {};
+        result = { ok: true, ignored: true, name };
+      } else {
+        throw createRpcError(-32601, `method not found: ${method}`);
+      }
+
+      bridge.sendResult({ requestId, result });
+    } catch (err) {
+      const error = err && typeof err.code === 'number'
+        ? err
+        : createRpcError(-32005, err?.message || String(err || 'unknown error'));
+
+      bridge.sendResult({ requestId, error });
+    }
+  }
+
+  async function main() {
+    try {
+      if (!bridge) {
+        throw new Error('desktopLive2dBridge is unavailable');
+      }
+
+      window.addEventListener('focus', () => {
+        suppressModelTap(MODEL_TAP_SUPPRESS_AFTER_FOCUS_MS);
+      }, { passive: true });
+      window.addEventListener('mousemove', (event) => {
+        lastPointerPosition = {
+          clientX: Number(event.clientX) || 0,
+          clientY: Number(event.clientY) || 0
+        };
+        syncWindowInteractivityFromPointer(lastPointerPosition);
+      }, { passive: true });
+      window.addEventListener('mouseleave', () => {
+        lastPointerPosition = null;
+        syncWindowInteractivityFromPointer(null);
+      }, { passive: true });
+      window.addEventListener('resize', () => {
+        syncWindowInteractivityFromPointer();
+      }, { passive: true });
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') {
+          suppressModelTap(MODEL_TAP_SUPPRESS_AFTER_FOCUS_MS);
+        }
+      });
+
+      const runtimeConfig = await bridge.getRuntimeConfig();
+      runtimeUiConfig = runtimeConfig.uiConfig || null;
+      runtimeLive2dPresets = runtimeConfig.live2dPresets || null;
+      avatarVisible = runtimeConfig.avatarVisible;
+      behavior.configure(runtimeConfig.behavior);
+      behavior.focus(runtimeConfig.behaviorSession);
+      initMouthTuner();
+      initLayoutTuner();
+      initDragZoneTuner();
+      initChatPanel(runtimeUiConfig?.chat || {});
+      await initPixi();
+      await loadModel(runtimeConfig.modelRelativePath, runtimeConfig.modelName);
+      window.placeCodexCapsule?.(pixiApp);
+      ensureActionQueuePlayer();
+
+      bridge.onInvoke((payload) => {
+        void handleInvoke(payload);
+      });
+
+      bridge.onWindowStateSync?.((payload) => {
+        applyWindowState(payload);
+      });
+
+      bridge.notifyReady({ ok: true });
+    } catch (err) {
+      state.lastError = err?.message || String(err || 'renderer bootstrap failed');
+      emitRendererDebug('bootstrap.failed', {
+        error: state.lastError
+      });
+      bridge?.notifyError({ message: state.lastError });
+    }
+  }
+
+  void main();
+})();

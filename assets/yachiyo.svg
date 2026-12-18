@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="iris" x1=".18" y1="0" x2=".83" y2="1">
+      <stop stop-color="#b695fd"/><stop offset=".4" stop-color="#8662db"/><stop offset="1" stop-color="#462488"/>
+    </linearGradient>
+    <linearGradient id="moon" x1=".4" y1=".1" x2=".68" y2="1">
+      <stop stop-color="#fffaff"/><stop offset=".63" stop-color="#faf1ff"/><stop offset="1" stop-color="#ddccff"/>
+    </linearGradient>
+    <linearGradient id="star" x2=".5" y2="1">
+      <stop stop-color="#fff6ae"/><stop offset="1" stop-color="#ffb371"/>
+    </linearGradient>
+  </defs>
+  <rect x="12" y="12" width="488" height="488" rx="133" fill="url(#iris)"/>
+  <path fill="#f1b4ff" opacity=".24" d="M12 310Q140 446 304 409Q444 381 500 266V355Q500 500 357 500H151Q12 500 12 358Z"/>
+  <path fill="#401679" opacity=".38" d="M66 311Q66 275 91 229L99 146Q102 108 134 128L210 181Q261 169 310 181L387 130Q415 112 417 150L422 239Q480 330 403 395Q349 441 253 441Q67 441 66 311Z"/>
+  <path fill="url(#moon)" d="M65 295Q65 253 91 211L99 128Q102 90 134 110L210 163Q257 151 307 163L383 111Q414 90 417 132L422 218Q481 315 401 379Q353 422 253 422Q65 422 65 295Z"/>
+  <path fill="#ffa6cc" d="M127 147 124 204 172 178Z M388 150 342 179 392 206Z"/>
+  <path fill="#bf9cfb" d="M188 163Q270 105 336 171Q284 164 241 226L238 187Q214 206 171 210L204 178Z"/>
+  <path fill="#fcf0ff" d="M206 169Q250 98 311 130Q271 131 231 188L229 166Q203 190 186 188Z"/>
+  <g fill="#502c84">
+    <ellipse cx="177" cy="277" rx="23" ry="34"/><circle cx="170" cy="266" r="8" fill="white"/>
+    <path d="M301 288Q329 248 363 274" fill="none" stroke="#502c84" stroke-linecap="round" stroke-width="19"/>
+    <path d="M224 321Q229 358 255 358Q279 358 287 321Z"/>
+    <path fill="#ff93b9" d="M235 347Q253 335 275 345Q255 371 235 347Z"/>
+  </g>
+  <g fill="#ff96bb"><ellipse cx="137" cy="322" rx="25" ry="12"/><ellipse cx="372" cy="319" rx="25" ry="12"/></g>
+  <path d="M330 36Q340 96 397 103Q342 110 330 168Q319 109 264 103Q321 96 330 36Z" fill="url(#star)" stroke="#7b52cb" stroke-width="9" stroke-linejoin="round"/>
+  <path d="M221 53Q225 81 252 85Q225 89 221 116Q216 89 189 85Q216 81 221 53Z" fill="#fff2cf"/>
+</svg>

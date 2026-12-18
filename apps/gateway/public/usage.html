@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <link rel="icon" href="/assets/yachiyo.svg" type="image/svg+xml">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>用量统计 · Yachiyo Luna</title>
+  <link rel="stylesheet" href="/system.css" />
+  <link rel="stylesheet" href="/usage.css" />
+  <script defer src="/usage.js"></script>
+</head>
+<body class="usage-page">
+  <main class="usage-shell">
+    <header class="usage-header">
+      <h1>用量统计</h1>
+      <div class="usage-actions">
+        <a class="config-link" href="/agent.html">任务中心</a>
+        <label class="usage-theme">主题
+          <select id="usage-theme">
+            <option value="auto">跟随系统</option>
+            <option value="light">浅色</option>
+            <option value="dark">深色</option>
+          </select>
+        </label>
+        <a class="btn" href="/">返回聊天</a>
+      </div>
+    </header>
+
+    <nav class="usage-nav" aria-label="用量视图">
+      <button type="button" data-view="tokens" aria-pressed="true" aria-controls="usage-tokens">Token 用量</button>
+      <button type="button" data-view="quota" aria-pressed="false" aria-controls="usage-quota">额度与余额</button>
+      <button type="button" data-view="cost" aria-pressed="false" aria-controls="usage-cost">成本分析</button>
+      <button type="button" data-view="activity" aria-pressed="false" aria-controls="usage-activity">会话动态</button>
+    </nav>
+
+    <section id="usage-tokens" aria-labelledby="token-title">
+      <div class="usage-section-head">
+        <h2 id="token-title">Token 统计</h2>
+        <div class="usage-actions">
+          <label>来源
+            <select id="token-source">
+              <option value="">全部来源</option>
+              <option value="open_yachiyo">Yachiyo Luna · API</option>
+              <option value="chatgpt_plan">Yachiyo Luna · ChatGPT 套餐</option>
+              <option value="codex">Codex</option>
+              <option value="claude_code">Claude Code</option>
+              <option value="gemini_cli">Gemini CLI</option>
+            </select>
+          </label>
+          <label>时间
+            <select id="token-days">
+              <option value="1">最近 24 小时</option>
+              <option value="7" selected>最近 7 天</option>
+              <option value="30">最近 30 天</option>
+            </select>
+          </label>
+          <label>模型<input id="token-model" maxlength="160" /></label>
+          <label>会话 ID<input id="token-session" maxlength="160" /></label>
+          <button id="token-refresh" type="button" class="btn">重新加载</button>
+        </div>
+      </div>
+      <p id="token-status" class="usage-note" role="status">正在加载用量…</p>
+      <div id="token-content"></div>
+    </section>
+
+    <section id="usage-quota" aria-labelledby="quota-title" hidden>
+      <div class="balance-grid">
+        <section class="usage-card">
+          <div class="usage-section-head"><h3>DeepSeek · API 余额</h3>
+            <a href="/config-v2.html#providers">配置连接</a></div>
+          <p class="usage-note" id="deepseek-status" role="status">使用已保存的官方连接，仅在点击时查询。</p>
+          <div class="usage-actions" id="deepseek-controls" hidden>
+            <label>账户连接<select id="deepseek-account"></select></label>
+            <button class="btn" id="deepseek-check" type="button">查询余额</button>
+          </div>
+        </section>
+        <section class="usage-card">
+          <h3>Claude · 订阅用量</h3>
+          <p class="usage-note">在 Claude 的「设置 → 用量」查看套餐使用情况与重置时间。</p>
+          <a class="btn" href="https://claude.ai/settings/usage" target="_blank" rel="noopener noreferrer">前往 Claude 查看 ↗</a>
+        </section>
+      </div>
+      <div class="usage-section-head">
+        <h2 id="quota-title">Codex 额度</h2>
+        <button id="quota-refresh" type="button" class="btn">刷新额度</button>
+      </div>
+      <p id="quota-status" class="usage-note" role="status"></p>
+      <div id="quota-content"></div>
+      <section class="usage-card" aria-labelledby="quota-history-title">
+        <div class="usage-section-head">
+          <h3 id="quota-history-title">额度历史</h3>
+          <div class="usage-actions">
+            <label>时间
+              <select id="quota-days">
+                <option value="1">最近 24 小时</option>
+                <option value="7" selected>最近 7 天</option>
+                <option value="30">最近 30 天</option>
+                <option value="90">最近 90 天</option>
+              </select>
+            </label>
+            <label>额度桶 <select id="quota-bucket"><option value="">全部额度桶</option></select></label>
+            <label>比例
+              <select id="quota-metric">
+                <option value="usedPercent">已使用</option>
+                <option value="remainingPercent">剩余</option>
+              </select>
+            </label>
+          </div>
+        </div>
+        <p id="quota-history-status" class="usage-note" role="status"></p>
+        <div id="quota-history-content"></div>
+      </section>
+    </section>
+    <section id="usage-cost" aria-labelledby="cost-title" hidden>
+      <div class="usage-section-head">
+        <h2 id="cost-title">API 等价成本</h2>
+        <div class="usage-actions">
+          <label>时间<select id="cost-days"><option value="7">最近 7 天</option><option value="30" selected>最近 30 天</option><option value="90">最近 90 天</option></select></label>
+          <label>来源<select id="cost-source"><option value="open_yachiyo">Yachiyo Luna</option><option value="claude_code">Claude Code</option><option value="gemini_cli">Gemini CLI</option></select></label>
+          <label>会话 ID<input id="cost-session" maxlength="160" /></label>
+          <label>Provider<select id="cost-provider"><option value="">全部</option></select></label>
+          <label>模型<select id="cost-model"><option value="">全部</option></select></label>
+          <label>币种<select id="cost-currency"><option>USD</option><option>CNY</option></select></label>
+          <label id="cost-exchange-label" hidden>USD → CNY<input id="cost-exchange" type="number" min="0.000001" step="any" inputmode="decimal" placeholder="手动填写" /></label>
+          <button id="cost-refresh" class="btn" type="button">重新加载</button>
+        </div>
+      </div>
+      <p class="usage-note">Claude Code 按 Anthropic 标准 API 价格估算。Gemini CLI 使用手动录入的 Gemini 参考费率。实际账单与订阅费用未接入。</p>
+      <p id="cost-status" class="usage-note" role="status"></p>
+      <div id="cost-content"></div>
+      <section class="usage-card">
+        <h3>模型价格</h3>
+        <p class="usage-note">每百万 Token 的原币费率。Provider 必须与用量记录名称一致。新增版本仅应用于生效时间起的请求。留空表示未知。</p>
+        <form id="price-form" class="usage-actions cost-form">
+          <label>官方预设<select id="price-preset"><option value="">手动填写</option></select></label>
+          <label>Provider<input name="provider" required maxlength="160" /></label>
+          <label>模型<input name="model" required maxlength="160" /></label>
+          <label>生效时间（本地）<input name="effectiveAt" type="datetime-local" required step="1" /></label>
+          <label>失效时间（本地）<input name="effectiveUntil" type="datetime-local" step="1" /></label>
+          <label>API Endpoint<input name="endpoint" type="url" maxlength="160" /></label>
+          <label>地区<input name="region" maxlength="160" placeholder="例如 intl / cn / us" /></label>
+          <label>路由<input name="routing" maxlength="160" /></label>
+          <label>服务档位<input name="tier" maxlength="160" placeholder="例如 batch" /></label>
+          <label>缓存策略<input name="cachePolicy" maxlength="160" placeholder="例如 5m / 1h" /></label>
+          <label>输入量下限（含）<input name="minInput" type="number" min="0" step="1" /></label>
+          <label>输入量上限（不含）<input name="maxInput" type="number" min="1" step="1" /></label>
+          <label>价格币种<select name="currency"><option>USD</option><option>CNY</option></select></label>
+          <label>输入<input name="input" type="number" min="0" step="any" /></label>
+          <label>输出<input name="output" type="number" min="0" step="any" /></label>
+          <label>缓存读<input name="cachedInput" type="number" min="0" step="any" /></label>
+          <label>缓存写<input name="cacheWrite" type="number" min="0" step="any" /></label>
+          <button class="btn" type="submit">添加价格版本</button>
+        </form>
+        <p id="price-status" class="usage-note" role="status"></p>
+        <div id="price-catalog"></div>
+        <details>
+          <summary>OpenRouter 动态目录</summary>
+          <form id="router-price-form" class="usage-actions cost-form">
+            <label>Provider<input name="provider" required maxlength="160" /></label>
+            <label>模型 ID<input name="model" required maxlength="160" placeholder="openai/gpt-4o" /></label>
+            <button class="btn" type="submit" value="cached">查看缓存</button>
+            <button class="btn" type="submit" value="refresh">刷新官方价格</button>
+          </form>
+          <p id="router-price-status" class="usage-note" role="status"></p>
+          <div id="router-price-routes"></div>
+        </details>
+        <div id="price-versions"></div>
+      </section>
+    </section>
+    <section id="usage-activity" aria-labelledby="activity-title" hidden>
+      <div class="usage-section-head">
+        <h2 id="activity-title">会话活动</h2>
+        <label>来源<select id="activity-source">
+          <option value="">全部来源</option><option value="open_yachiyo">Yachiyo Luna</option>
+          <option value="codex">Codex</option><option value="claude_code">Claude Code</option>
+          <option value="gemini_cli">Gemini CLI</option>
+        </select></label>
+      </div>
+      <p id="activity-status" role="status" class="usage-note"></p>
+      <div id="activity-content"></div>
+    </section>
+  </main>
+</body>
+</html>

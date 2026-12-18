@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+  <link rel="icon" href="/assets/yachiyo.svg" type="image/svg+xml">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Agent 生态 · Yachiyo Luna</title>
+  <link rel="stylesheet" href="/system.css">
+  <link rel="stylesheet" href="/usage.css">
+  <link rel="stylesheet" href="/ecosystem.css">
+  <script defer src="/ecosystem.js"></script>
+</head>
+<body class="usage-page">
+<main class="usage-shell ecosystem">
+  <header class="usage-header">
+    <h1>Agent 生态</h1>
+    <nav class="usage-actions"><a href="/config-v2.html">Config v2</a><a href="/agent.html">桌面 Agent</a></nav>
+  </header>
+  <div id="eco-status" class="usage-note" role="status"></div>
+  <section class="usage-card"><h2>MCP 服务</h2>
+    <p>只启动你信任的本地程序。服务以当前用户权限运行。密钥请填入环境变量，启动参数会显示在管理界面。</p>
+    <form id="eco-server-form">
+      <label>服务 ID<input id="eco-server-id" required pattern="[a-z0-9-]{1,18}"></label>
+      <label>名称<input id="eco-server-name" required maxlength="80"></label>
+      <label>可执行文件绝对路径<input id="eco-command" required></label>
+      <label>工作目录绝对路径<input id="eco-cwd" required></label>
+      <label>参数（JSON 数组）<textarea id="eco-args" rows="2">[]</textarea></label>
+      <label>环境变量（JSON 对象，留空保留已存值）<input id="eco-env" type="password" autocomplete="off"></label>
+      <label>超时（毫秒）<input id="eco-timeout" type="number" min="200" max="30000" value="10000"></label>
+      <label class="inline"><input id="eco-enabled" type="checkbox">允许启动</label>
+      <label class="inline"><input id="eco-auto" type="checkbox">启动 Gateway 时重用已确认的配置</label>
+      <button type="submit">保存服务</button>
+      <button id="eco-new-server" type="button">新配置</button>
+    </form>
+    <div id="eco-servers"></div>
+  </section>
+  <section class="usage-card"><h2>MCP 工具</h2>
+    <div class="usage-actions">
+      <label>搜索<input id="eco-search" type="search"></label>
+      <label>服务<select id="eco-server-filter"></select></label>
+      <label>权限<select id="eco-level-filter"></select></label>
+      <label>类别<select id="eco-category-filter"></select></label>
+    </div>
+    <div id="eco-tools"></div>
+  </section>
+  <section class="usage-card"><h2>技能、插件与工作流</h2>
+    <p>可导入声明式 JSON。技能和插件保存后需要单独启用。工作流的每次运行都需要重新审批。</p>
+    <form id="eco-manifest-form">
+      <label>类型<select id="eco-kind"><option value="skills">技能</option><option value="plugins">插件</option><option value="workflows">工作流</option></select></label>
+      <label>本地清单文件<input id="eco-import" type="file" accept=".json,application/json"></label>
+      <label class="eco-wide">清单<textarea id="eco-manifest" rows="12" spellcheck="false" required></textarea></label>
+      <label id="eco-examples-label" hidden>工作流示例<select id="eco-examples">
+        <option value="project">项目文件分析</option><option value="markdown">Markdown 整理</option>
+        <option value="csv">CSV 汇总</option><option value="git">Git 状态分析</option><option value="summary">多文件摘要</option>
+      </select></label>
+      <button type="submit">保存清单</button>
+      <button id="eco-example" type="button">载入示例</button>
+    </form>
+    <div id="eco-manifests"></div>
+    <p><a href="/agent.html">在 Agent 任务中选择技能和 MCP 工具</a></p>
+  </section>
+  <section class="usage-card"><h2>安全与执行记录</h2>
+    <p>每个 MCP 调用都需要一次性批准。服务异常退出后可手动重连。</p>
+    <p id="eco-limits"></p>
+    <div id="eco-history"></div>
+  </section>
+</main>
+</body>
+</html>

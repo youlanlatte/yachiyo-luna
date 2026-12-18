@@ -1,0 +1,11 @@
+.ecosystem {display:grid;gap:1rem}
+.ecosystem section {padding:1rem;min-width:0}
+.ecosystem form {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:.55rem;align-items:end}
+.ecosystem label {display:grid;gap:.25rem}
+.ecosystem [hidden] {display:none}
+.ecosystem label.inline {display:flex;align-items:center}
+.ecosystem input:not([type=checkbox]),.ecosystem select,.ecosystem textarea {box-sizing:border-box;width:100%}
+.ecosystem .eco-wide {grid-column:1/-1}
+.ecosystem pre {white-space:pre-wrap;overflow-wrap:anywhere;max-height:22rem;overflow:auto}
+.ecosystem article {margin-top:.85rem;padding-top:.75rem;border-top:1px solid var(--usage-border,currentColor);overflow-wrap:anywhere}
+.ecosystem article p {margin:.4rem 0}
