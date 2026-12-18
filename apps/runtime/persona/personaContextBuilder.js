@@ -73,6 +73,7 @@ class PersonaContextBuilder {
       'User Preference:',
       clip(persona.user || '', 400),
       `Active persona mode: ${modeResolved.mode}`,
+      cfg.modes?.[modeResolved.mode]?.style,
       memoryHints.length ? `Memory preference hints:\n${memoryHints.join('\n')}` : ''
     ].filter(Boolean);
 

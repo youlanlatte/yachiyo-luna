@@ -172,6 +172,16 @@ label {
 }
 
 @media (max-width: 920px) {
+.cv2-option-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+}
+.cv2-option-actions label { display: flex; align-items: center; gap: 8px; }
+.cv2-option-actions input[type=checkbox] { width: auto; }
+summary { cursor: pointer; padding: 14px 0; color: var(--primary); }
+
   .onboarding-shell {
     margin: 14px auto;
     padding: 10px;

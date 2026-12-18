@@ -4,6 +4,12 @@ const { inspect } = require('node:util');
 
 const CHANNEL = 'live2d:open-webui';
 
+function isPlanLogin(destination,target) {
+  return destination.origin === target.origin && ['127.0.0.1','localhost','[::1]'].includes(target.hostname) &&
+    /^\/api\/config\/chatgpt-plan\/authorize\/[A-Za-z0-9_-]{43}$/.test(destination.pathname) &&
+    !destination.search && !destination.hash && !destination.username && !destination.password;
+}
+
 function webUiTarget(value) {
   let url;
   try {
@@ -87,9 +93,7 @@ function createWebUiWindow({ BrowserWindow, gatewayUrl, logsDir, logger = consol
         window.webContents.setWindowOpenHandler(details => {
           try {
             const destination = new URL(details.url);
-            const localLogin = destination.origin === target.origin && ['127.0.0.1','localhost','[::1]'].includes(target.hostname) &&
-              /^\/api\/config\/chatgpt-plan\/authorize\/[A-Za-z0-9_-]{43}$/.test(destination.pathname) &&
-              !destination.search && !destination.hash && !destination.username && !destination.password;
+            const localLogin = isPlanLogin(destination,target);
             const usage = ['https://chatgpt.com/settings/usage','https://claude.ai/settings/usage'].includes(destination.href);
             if ((localLogin || usage) && openExternal) {
               void openExternal(destination.href).catch(error => logger.error?.('[desktop-live2d] ChatGPT browser launch failed',error.code ?? 'launch_failed'));
@@ -152,4 +156,4 @@ function createWebUiHandler(chatContents, chatUrl, webUi) {
     : { ok: false, error: 'webui_forbidden' };
 }
 
-module.exports = { CHANNEL, createWebUiWindow, createWebUiHandler, webUiTarget };
+module.exports = { CHANNEL, createWebUiWindow, createWebUiHandler, webUiTarget, isPlanLogin };

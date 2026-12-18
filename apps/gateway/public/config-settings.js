@@ -266,24 +266,28 @@
       chatgpt_reauthorize:'授权已失效。请重新登录。',
       chatgpt_storage_unavailable:'请使用支持系统加密的桌面客户端。',chatgpt_network_error:'无法连接 OpenAI，请检查网络。',
       chatgpt_account_mismatch:'登录账号与保存的账号不一致。',chatgpt_plan_unavailable:'当前账号没有套餐调用授权。',
+      chatgpt_activation_failed:'已登录，未能自动切换。请确认模型目录及当前配置后手动启用套餐。',
       chatgpt_rate_limited:'请求过于频繁，请稍后再试。'};
     const card=build('section',root); card.className='cv2-card cv2-plan-card';
     build('h2',card,'ChatGPT 套餐');
-    build('p',card,'登录 ChatGPT 后可用套餐额度调用可用模型。启用前可以继续使用已有的 API 连接。');
+    build('p',card,'授权后默认使用 ChatGPT 套餐。优先沿用上次的套餐模型，否则选择账号可用列表中的第一项。发送消息会消耗套餐额度。');
     const account=build('p',card);account.className='cv2-plan-status';account.setAttribute('role','status');
     const actions=build('div',card);actions.className='cv2-option-actions';
     const result=build('p',card);result.setAttribute('aria-live','polite');
-    const usage=build('a',card,'到 ChatGPT 查看和管理套餐额度');
-    usage.href='https://chatgpt.com/settings/usage';usage.target='_blank';usage.rel='noreferrer noopener';
-    const codex=build('a',card,'查看本机 Codex 账户额度');codex.href='/usage.html#quota';
-    const other=build('section',root); other.className='cv2-card cv2-plan-card';
-    build('h2',other,'其他服务');
-    build('p',other,'DeepSeek 使用 API 账户余额。先在「模型连接」保存官方连接和密钥，再手动查询。');
-    build('a',other,'查询 DeepSeek 余额').href='/usage.html#quota';
-    build('p',other,'Claude 订阅额度请在官方页面查看，应用不会读取你的登录凭据。');
-    const claude=build('a',other,'前往 Claude 查看用量');
-    claude.href='https://claude.ai/settings/usage';claude.target='_blank';claude.rel='noopener noreferrer';
-    build('p',card,'Codex 额度来自本机 Codex 账号。其登录账号可能与你在这里授权的账号不同。');
+    if(!context.onPlanReady) addUsageLinks(card);
+    function addUsageLinks(card) {
+      const usage=build('a',card,'到 ChatGPT 查看和管理套餐额度');
+      usage.href='https://chatgpt.com/settings/usage';usage.target='_blank';usage.rel='noreferrer noopener';
+      const codex=build('a',card,'查看本机 Codex 账户额度');codex.href='/usage.html#quota';
+      const other=build('section',root); other.className='cv2-card cv2-plan-card';
+      build('h2',other,'其他服务');
+      build('p',other,'DeepSeek 使用 API 账户余额。先在「模型连接」保存官方连接和密钥，再手动查询。');
+      build('a',other,'查询 DeepSeek 余额').href='/usage.html#quota';
+      build('p',other,'Claude 订阅额度请在官方页面查看，应用不会读取你的登录凭据。');
+      const claude=build('a',other,'前往 Claude 查看用量');
+      claude.href='https://claude.ai/settings/usage';claude.target='_blank';claude.rel='noopener noreferrer';
+      build('p',card,'Codex 额度来自本机 Codex 账号。其登录账号可能与你在这里授权的账号不同。');
+    }
     let refreshTimer, preparedLink, cancelling = false;
     function run(fn) {
       return async(event)=>{
@@ -326,9 +330,10 @@
       if (preparedLink && !data.error) result.textContent='';
       preparedLink=null;
       if(data.status!=='unavailable') {
+        const activate=field(actions,'授权后启用套餐调用',true,null,'checkbox');
         button(actions,data.registered?'重新授权':'使用 ChatGPT 继续',run(async()=>{
           result.textContent='正在打开授权页面…';
-          const {data}=await context.request(base+'/start',send('POST',{}));
+          const {data}=await context.request(base+'/start',send('POST',{activate:activate.checked}));
           if(current!==context)return;
           if(!/^\/api\/config\/chatgpt-plan\/authorize\/[A-Za-z0-9_-]{43}$/.test(data.launchPath))throw new Error('invalid_launch_path');
           preparedLink=data.launchPath;
@@ -346,6 +351,7 @@
         }));
       }
       if(data.status==='connected') {
+        if(data.active && context.onPlanReady)button(actions,'使用当前套餐并下一步',context.onPlanReady).classList.add('btn-primary');
         const catalog=await context.request(base+'/models').catch(error=>{
           if(current===context) result.textContent=errors[error.message]||'未能加载当前账号的模型目录。';
           return null;
@@ -354,7 +360,8 @@
         if(current!==context)return;
         const models=catalog.data.map(row=>[row.id,row.label]);
         const select=field(actions,'套餐模型',models.find(row=>row[0]===data.model)?.[0]??models[0]?.[0],models);
-        button(actions,'启用套餐调用',run(async()=>{
+        if(!models.length){result.textContent='该账号暂未返回可用模型，未更改当前连接。';return;}
+        button(actions,data.active?'应用所选模型':'启用套餐调用',run(async()=>{
           await context.request(base+'/activate',send('POST',{model:select.value}));
           result.textContent='已设为当前模型连接。';await render();
         })).disabled=!models.length;
@@ -737,10 +744,11 @@
     previous?.socket?.close();
     root.replaceChildren();
   }
-  async function open(form, request, status) {
+  async function open(form, request, status, onPlanReady) {
     close();
     const controller = new AbortController();
     const context = { form, controller, request:(url, options) => request(url, { ...options, signal:options?.signal ? AbortSignal.any([controller.signal, options.signal]) : controller.signal }), rawRequest:request, status };
+    context.onPlanReady=onPlanReady;
     current = context;
     status('加载中…');
     try {

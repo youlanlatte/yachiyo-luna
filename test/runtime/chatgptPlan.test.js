@@ -56,8 +56,8 @@ async function fixture(t) {
   const open=()=>new ChatGptPlan({dir,codec,clock,fetcher});
   const plan=open();
   t.after(async()=>{plan.close();await fs.rm(dir,{recursive:true,force:true});});
-  async function launch(overrides={}) {
-    const start=await plan.start();
+  async function launch(overrides={},start=undefined) {
+    start??=await plan.start();
     const status=await plan.status();
     assert.equal(status.launchAvailable,true);
     assert.ok(!JSON.stringify(status).includes(start.launchPath));
@@ -75,6 +75,52 @@ async function fixture(t) {
   }
   return {dir,plan,open,launch,calls,advance:()=>{now+=3600000;}};
 }
+test('Gateway activates the visible plan model by default after verified authorization, never on status alone',async t=>{
+  const {plan,launch,dir,calls}=await fixture(t);
+  const {ProviderConfigStore}=require('../../apps/runtime/config/providerConfigStore');
+  const {registerChatGptPlanApi}=require('../../apps/gateway/chatgptPlanApi');
+  const store=new ProviderConfigStore({configPath:path.join(dir,'providers.yaml'),credentialCodec:codec});
+  const original=store.load();
+  const routes=new Map();
+  const bind=(route,handler)=>routes.set(route,handler);
+  registerChatGptPlanApi({get:bind,post:bind},plan,store);
+  async function invoke(route,body={}) {
+    let response;
+    await routes.get('/api/config/chatgpt-plan'+route)({body,is:()=>true},{
+      set(){},status(){return this;},json(result){response=result;}
+    });
+    assert.equal(response.ok,true,response.error);
+    return response.data;
+  }
+  async function signIn(params,beforeCallback) {
+    const {callback}=await launch({},await invoke('/start',params));
+    beforeCallback?.();
+    assert.equal((await fetch(callback)).status,200);
+    return invoke('/status');
+  }
+  assert.equal((await signIn({activate:false})).active,false);
+  assert.deepEqual(store.load(),original);
+  assert.equal(calls.some(call=>call.url===RESOURCE+'/models'),false);
+  const switched=await signIn();
+  assert.equal(switched.active,true);
+  assert.equal(switched.model,'gpt-fixture');
+  assert.deepEqual(store.load().providers.openai,original.providers.openai);
+  const config=store.load();
+  config.active_provider='openai';
+  config.providers[PROVIDER].model='saved';
+  store.saveRawYaml(JSON.stringify(config));
+  assert.equal((await invoke('/status')).active,false);
+  plan.models=async()=>[{id:'first'},{id:'saved'}];
+  assert.equal((await signIn()).model,'saved');
+  const conflict=await signIn({},()=>store.saveRawYaml(JSON.stringify(config)));
+  assert.equal(conflict.active,false);
+  assert.equal(conflict.error,'chatgpt_activation_failed');
+  plan.models=async()=>[];
+  assert.equal((await signIn()).status,'connected');
+  assert.deepEqual(store.load(),config);
+  assert.equal(calls.some(call=>call.url===RESOURCE+'/responses'),false);
+});
+
 test('local OAuth validates callback state, PKCE, signed identity, encrypted restart and rotating refresh',async t=>{
   const {plan,open,launch,dir,calls,advance}=await fixture(t);
   const {auth,callback}=await launch();

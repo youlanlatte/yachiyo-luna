@@ -108,7 +108,7 @@ class ChatGptPlan {
       session?.scopes?.includes(SCOPE)?'connected':session?.access?'permission_required':this.codec?'disconnected':'unavailable',
       registered:Boolean(session?.client),account:session?.access?session.email:null,error:this.lastError};
   }
-  async start() {
+  async start(onConnected) {
     if(!this.codec)throw fail('chatgpt_storage_unavailable');
     await this.load();
     if(this.pending||this.signingOut||this.refreshing)throw fail('chatgpt_authorization_pending');
@@ -116,7 +116,7 @@ class ChatGptPlan {
     try {await this.codec.encrypt('chatgpt-plan-storage-check');}
     catch {throw fail('chatgpt_storage_unavailable');}
     if(this.pending||this.signingOut||this.refreshing)throw fail('chatgpt_authorization_pending');
-    const attempt={state:token(),nonce:token(),verifier:token(),ticket:token(),prior:this.session,controller:new AbortController()};
+    const attempt={state:token(),nonce:token(),verifier:token(),ticket:token(),prior:this.session,controller:new AbortController(),onConnected};
     this.pending=attempt;
     this.lastError=null;
     try {
@@ -185,8 +185,13 @@ class ChatGptPlan {
       if(attempt.prior?.subject&&attempt.prior.subject!==identity.subject)throw fail('chatgpt_account_mismatch');
       if(this.pending!==attempt)throw fail('chatgpt_cancelled');
       await this.save(this.record(data,{client,...identity,idToken:data.id_token}),()=>this.pending===attempt);
-      respond(200,'ChatGPT 登录完成。可以关闭本页并返回八千代。');
-      this.finish(attempt);
+      let activationError=null;
+      if(attempt.onConnected && this.session.scopes.includes(SCOPE) && this.pending===attempt) {
+        try {await attempt.onConnected(attempt.controller.signal);}
+        catch {activationError='chatgpt_activation_failed';}
+      }
+      respond(200,activationError?'登录成功，未切换模型。请返回八千代手动启用套餐。':'ChatGPT 登录完成。可以关闭本页并返回八千代。');
+      this.finish(attempt,activationError);
     } catch(error) {
       const reason=error.message?.startsWith('chatgpt_')?error.message:'chatgpt_authorization_failed';
       const hints={

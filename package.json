@@ -54,6 +54,8 @@
       "assets/**/*",
       "config/**/*",
       "scripts/**/*",
+      "SOUL.md",
+      "IDENTITY.md",
       "package.json"
     ],
     "extraResources": [

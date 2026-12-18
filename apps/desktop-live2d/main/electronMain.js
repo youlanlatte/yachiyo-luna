@@ -5,6 +5,7 @@ const { startDesktopSuite } = require('./desktopSuite');
 const { createTrayController } = require('./trayController');
 const { resolveDesktopPathRoots } = require('./desktopPathRoots');
 const { waitForDesktopTeardown } = require('./desktopQuit');
+const { isPlanLogin } = require('./webUiWindow');
 
 const ONBOARDING_CHECK_INTERVAL_MS = 2500;
 const HTTP_TIMEOUT_MS = 5000;
@@ -103,6 +104,12 @@ function createOnboardingWindow(gatewayUrl) {
     }
   });
 
+  win.webContents.setWindowOpenHandler(({url})=>{
+    if (URL.canParse(url) && isPlanLogin(new URL(url),new URL(gatewayUrl))) {
+      void require('electron').shell.openExternal(url).catch(()=>console.warn('[onboarding] Browser launch failed'));
+    }
+    return {action:'deny'};
+  });
   win.once('ready-to-show', () => {
     win.show();
     win.focus();

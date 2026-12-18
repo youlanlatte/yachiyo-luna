@@ -13,53 +13,56 @@
     <header class="onboarding-header panel">
       <div class="onboarding-headline">
         <h1>初次配置向导</h1>
-        <p>完成 LLM 和偏好配置后即可开始使用。</p>
+        <p>先连接 ChatGPT 套餐，或使用自己的 API 密钥。</p>
         <div class="actions compact">
           <button id="skipBtn" class="btn" type="button">跳过配置，稍后再说</button>
         </div>
       </div>
       <div class="onboarding-steps" role="tablist" aria-label="onboarding steps">
-        <span id="stepMark1" class="step-mark active">1. LLM</span>
+        <span id="stepMark1" class="step-mark active">1. 模型连接</span>
         <span id="stepMark3" class="step-mark">2. 偏好</span>
       </div>
     </header>
 
     <section id="step1" class="panel">
-      <h2>Step 1: LLM Provider</h2>
+      <div id="cv2-settings"></div>
+      <details>
+      <summary>使用其他 API 连接</summary>
       <div class="grid">
-        <label>Provider Key <input id="llmKey" value="qwen35_plus" /></label>
-        <label>Display Name <input id="llmDisplayName" value="Qwen 3.5 Plus" /></label>
-        <label>Base URL <input id="llmBaseUrl" value="https://dashscope.aliyuncs.com/compatible-mode/v1" /></label>
-        <label>Model <input id="llmModel" value="qwen3.5-plus" /></label>
-        <label>API Key <input id="llmApiKey" type="password" /></label>
-        <label>Timeout (ms) <input id="llmTimeoutMs" type="number" value="20000" /></label>
+        <label>连接标识 <input id="llmKey" value="qwen35_plus" /></label>
+        <label>显示名称 <input id="llmDisplayName" value="Qwen 3.5 Plus" /></label>
+        <label>接口地址 <input id="llmBaseUrl" value="https://dashscope.aliyuncs.com/compatible-mode/v1" /></label>
+        <label>模型 <input id="llmModel" value="qwen3.5-plus" /></label>
+        <label>API 密钥 <input id="llmApiKey" type="password" /></label>
+        <label>超时（毫秒）<input id="llmTimeoutMs" type="number" value="20000" /></label>
       </div>
       <div class="actions">
         <button id="saveProviderBtn" class="btn btn-primary">保存并下一步</button>
       </div>
+      </details>
     </section>
 
     <section id="step3" class="panel hidden">
-      <h2>Step 2: 基础偏好</h2>
+      <h2>基础偏好</h2>
       <div class="grid">
-        <label>persona mode
+        <label>八千代的说话风格
           <select id="prefPersonaMode">
-            <option value="hybrid">hybrid</option>
-            <option value="rational">rational</option>
-            <option value="idol">idol</option>
-            <option value="strict">strict</option>
+            <option value="hybrid">自然平衡</option>
+            <option value="rational">理性简洁</option>
+            <option value="idol">元气歌姬</option>
+            <option value="strict">严谨精确</option>
           </select>
         </label>
-        <label>max context chars <input id="prefMaxContextChars" type="number" value="1500" /></label>
-        <label>workspace skills <input id="prefSkillsWorkspace" type="checkbox" checked /></label>
-        <label>global skills <input id="prefSkillsGlobal" type="checkbox" checked /></label>
+        <label>人设上下文字符上限 <input id="prefMaxContextChars" type="number" value="1500" /></label>
+        <label>工作区技能 <input id="prefSkillsWorkspace" type="checkbox" checked /></label>
+        <label>全局技能 <input id="prefSkillsGlobal" type="checkbox" checked /></label>
       </div>
       <div class="actions">
         <button id="savePrefsBtn" class="btn btn-primary">保存偏好</button>
         <button id="backToStep2Btn" class="btn">上一步</button>
       </div>
       <div class="actions">
-        <button id="completeBtn" class="btn btn-success">完成 onboarding</button>
+        <button id="completeBtn" class="btn btn-success">完成设置</button>
       </div>
     </section>
 
@@ -68,6 +71,7 @@
     </footer>
   </main>
 
+  <script src="/config-settings.js"></script>
   <script src="/onboarding.js"></script>
 </body>
 </html>

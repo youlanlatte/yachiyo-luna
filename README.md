@@ -1,6 +1,6 @@
 # Yachiyo Luna
 
-**[26.12.18 Hotfix 1 · 简体中文 / English / 日本語 · Screenshots](RELEASE-26.12.18-hotfix.1.md)** · [Windows x64](https://github.com/youlanlatte/yachiyo-luna/releases/tag/v26.12.18-hotfix.1)
+**[26.12.18 Update 1 · 简体中文 / English / 日本語 · Screenshots](RELEASE-26.12.18-update.1.md)** · [Windows x64](https://github.com/youlanlatte/yachiyo-luna/releases/tag/v26.12.18-update.1)
 
 ![Yachiyo Luna cover](assets/readme-cover.png)
 

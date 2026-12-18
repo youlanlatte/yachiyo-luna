@@ -170,6 +170,7 @@ async function init() {
   el.savePrefsBtn.addEventListener('click', savePreferences);
   el.completeBtn.addEventListener('click', completeOnboarding);
   el.skipBtn.addEventListener('click', skipOnboarding);
+  await window.ConfigSettings.open('plan',fetchJson,setStatus,()=>switchStep(3));
 }
 
 void init();

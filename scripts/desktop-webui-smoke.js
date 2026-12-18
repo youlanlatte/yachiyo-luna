@@ -214,6 +214,7 @@ async function run() {
       await wait(()=>query('document.getElementById("cv2-status").textContent.includes("模型连接已保存")'),'save settings');
       await query('document.getElementById("cv2-tab-chatgpt-plan").click()');
       await wait(()=>query('!!document.querySelector(".cv2-plan-card .btn-primary")'),'ChatGPT login');
+      assert.equal(await query('document.querySelector(".cv2-plan-card input[type=checkbox]").checked'),true);
       await query('document.querySelector(".cv2-plan-card .btn-primary").click()');
       await wait(()=>launchStatus===303,'single click browser launch');
       assert.equal(launches,1);
@@ -221,6 +222,12 @@ async function run() {
       await query('document.querySelector(".cv2-plan-card button").click()');
       await wait(()=>query('!!document.querySelector(".cv2-plan-card .btn-primary")'),'cancelled');
       trace('single_click_authorization_pass');
+      const setup=new BrowserWindow({show:false,webPreferences:{contextIsolation:true,nodeIntegration:false}});
+      await setup.loadURL(base+'/onboarding.html?force=1');
+      await wait(()=>setup.webContents.executeJavaScript('!!document.querySelector(".cv2-plan-card .btn-primary")'),'onboarding ChatGPT');
+      assert.ok(await setup.webContents.executeJavaScript('document.querySelector(".cv2-plan-card input").checked && !document.querySelector("details").open'));
+      setup.destroy();
+      trace('onboarding_plan_default_pass');
       await query('document.getElementById("cv2-tab-asr").click()');
       await wait(()=>query('!document.getElementById("saveBtn").disabled && !!document.querySelector("option[value=whisper]")'),'ASR');
       settings.setContentSize(410,680);
