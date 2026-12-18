@@ -1,259 +1,84 @@
-# Yachiyo Luna
+# Yachiyo Luna 26.12.18 · Update 1
 
-**[26.12.18 Update 1 · 简体中文 / English / 日本語 · Screenshots](RELEASE-26.12.18-update.1.md)** · [Windows x64](https://github.com/youlanlatte/yachiyo-luna/releases/tag/v26.12.18-update.1)
+**月见八千代 · 月見 るなみ ヤチヨ**　｜　Windows x64
 
-![Yachiyo Luna cover](assets/readme-cover.png)
+[简体中文](#zh-cn) · [English](#en) · [日本語](#ja)　｜　[下载 · Download · ダウンロード](https://github.com/youlanlatte/yachiyo-luna/releases/download/v26.12.18-update.1/Yachiyo-Luna-26.12.18-Update-1-x64.exe)
 
-AI Native runtime for an **Agentic desktop pet**, with a **controllable ReAct loop**.
+### 界面快照 · Screenshots · スクリーンショット
 
-## Quick Commands
+<table>
+  <tr>
+    <td rowspan="2" width="56%"><a href="docs/previews/26.12.18/companion.jpg"><img src="docs/previews/26.12.18/companion.jpg" width="100%" alt="桌宠、快捷聊天与 Codex 用量面板 · Desktop companion, quick chat and Codex usage · デスクトップキャラクター、ミニチャット、Codex 使用状況"></a></td>
+    <td width="44%"><a href="docs/previews/26.12.18/chat.jpg"><img src="docs/previews/26.12.18/chat.jpg" width="100%" alt="聊天窗口 · Chat window · チャット画面"></a></td>
+  </tr>
+  <tr>
+    <td><a href="docs/previews/26.12.18/settings.jpg"><img src="docs/previews/26.12.18/settings.jpg" width="100%" alt="模型连接设置 · Model connection settings · モデル接続設定"></a></td>
+  </tr>
+</table>
 
-### Desktop Agent
+<a id="zh-cn"></a>
+## 简体中文
 
-Open **Agent** from chat, Config v2, or Usage. Enable only the working directories and planner origins you want to use. Review the plan and approve each filesystem change from its preview. In chat, use `/agent <goal>` with one authorized directory, or `/agent <absolute directory> | <goal>` to choose a directory. [Agent architecture](docs/modules/agent/architecture.md)
+**套餐默认启用**　首次设置优先显示 ChatGPT。本人完成授权并允许套餐调用后，八千代会沿用账号仍可用的上次套餐模型，或选择可用列表的第一项。可在授权前取消勾选。已有 API 连接保留，发送消息才会使用套餐额度。
 
-Open **Config v2 → Agent Ecosystem** to configure trusted local MCP stdio servers and manage skills, plugins, and workflow templates. Select tools per task. Each MCP call requires a separate approval. [MCP security](docs/modules/ecosystem/security.md)
+**月读的八千代**　按[电影官网](https://www.cho-kaguyahime.com/?cid=1)和[Netflix 角色介绍](https://about.netflix.com/ja/news/cosmic-princess-kaguya-announcement)调整了角色提示词。日常聊天更轻快，遇到难题先给结论。桌面版附带默认人设，保留自定义人设，剧情备忘不进入对话。
 
-### Companion memory
+**ChatGPT 套餐授权修复**　桌面版连接 OpenAI 时会沿用系统网络设置。登录时遇到 403 会区分网络拒绝和授权问题，回调页加载后会从地址栏移除一次性授权码。
 
-Open Config v2 → **Memory** to enable local memory. Say “Remember: I prefer concise answers” to create a reviewable candidate. Model recall requires a separate opt-in for the destination origin. [Memory architecture](docs/modules/memory/architecture.md)
+请先从托盘退出旧版，再运行修复版安装包。在「设置 → 套餐与余额」重新点击「使用 ChatGPT 继续」，不要刷新旧的回调页。已验证公开登录配置和签名公钥均可访问。真实账号仍需本人完成授权。
 
-### Desktop input and avatar actions
+**Open Yachiyo 现更名为 Yachiyo Luna。** 在角色脚下查看 Codex 的工作阶段和剩余额度，点中间打开用量面板，点左侧打开 Windows 版 ChatGPT。
 
-Config v2 → **自主行为** can enable temporary character moods, Runtime reactions, and idle animations. The controls are off by default. Use the loaded model's resource names in the behavior mapping. [Autonomous behavior architecture](docs/modules/desktop-live2d/autonomous-behavior.md)
+- **对话**　聊天与设置共用一张插画，背景随浅色或深色主题调整。将鼠标移到最近对话上，点击删除并确认。长期记忆、工作区文件和用量统计会保留。
+- **输入**　在「设置 → 语音输入」启用识别。默认按住 Alt+V 说话，松开后可修改转写文字，确认后发送。本版不再提供语音朗读。
+- **账户**　在「设置 → 套餐与余额」单击打开 ChatGPT 授权页。保存官方 DeepSeek 连接后，可手动查询 API 余额。Claude 订阅用量在其官网查看。
 
-Hold **Alt+V** in desktop chat to transcribe speech. Review the draft and send it, or enable automatic sending in Config v2 → ASR.
+**安装**　退出旧版，下载并运行上方 Windows x64 安装包。安装包未签名。快照中的连接状态和用量来自截图时的本机环境。额度未知时显示「—」。
 
-Enable **Live2D 控制** in Config v2, then try `/live2d 给我打个招呼`. The assistant discovers motions and expressions from the loaded model. Autonomous actions are optional. Voice output has been retired. [Configuration reference](docs/modules/desktop-live2d/desktop-live2d-config-reference.md)
+<a id="en"></a>
+## English
+
+**ChatGPT by default**　The setup wizard starts with ChatGPT. Once you grant plan access, Luna selects your last available plan model or the first visible model. You can opt out before sign-in. Saved API connections are retained. Sending messages uses your plan allowance.
+
+**Yachiyo of Tsukuyomi**　The [film site](https://www.cho-kaguyahime.com/?cid=1) and [Netflix cast introduction](https://about.netflix.com/ja/news/cosmic-princess-kaguya-announcement) informed the new persona. The desktop app now bundles her conversational style, respects custom profiles and keeps spoiler notes out of the prompt.
+
+**ChatGPT sign-in fix**　The desktop app now follows your system network settings when connecting to OpenAI. It distinguishes network blocks from authorization errors and removes the one-time code from the address bar once the callback page loads.
+
+Quit the previous app from the system tray, install the fix and start a new sign-in from Settings. Do not reload the old callback page. The public login configuration and signing keys were reachable in testing. You still need to authorize your own account.
+
+**Open Yachiyo is now Yachiyo Luna.** The capsule below the character shows the current Codex activity and remaining quota. Click the center for usage details or the left button to open ChatGPT for Windows.
+
+- **Chat**　The chat and settings screens share an illustration that adapts to light and dark themes. Hover over a recent chat and confirm deletion to remove its history. Long-term memory, workspace files and usage statistics are retained.
+- **Voice input**　Enable speech recognition in Settings. Hold Alt+V to speak, then review or edit the transcript before sending. This release retires speech output.
+- **Accounts**　Open ChatGPT authorization with one click in Settings. Save an official DeepSeek connection to check your API balance on demand. View Claude subscription usage on the official Claude website.
+
+**Install**　Quit the previous version and run the Windows x64 installer linked above. The installer is unsigned. The screenshots show connection status and usage at the time of capture. A dash means quota data is unavailable.
+
+<a id="ja"></a>
+## 日本語
+
+**ChatGPT プランを優先**　初期設定では ChatGPT を先に表示します。プランの利用を許可すると、前回のモデルが利用可能ならそのまま使い、それ以外は利用可能な一覧の先頭を選びます。認証前に自動切り替えをオフにできます。既存の API 設定は残ります。送信時にプランの利用枠を消費します。
+
+**ツクヨミの月見ヤチヨ**　[映画公式サイト](https://www.cho-kaguyahime.com/?cid=1)と[Netflix のキャスト紹介](https://about.netflix.com/ja/news/cosmic-princess-kaguya-announcement)を参考に、会話の口調を調整しました。標準の人物設定を同梱し、独自の設定を優先します。ネタバレを含む制作メモはプロンプトから除外しました。
+
+**ChatGPT 認証の修正**　デスクトップ版は OpenAI への接続にシステムのネットワーク設定を使用します。ネットワークによる接続拒否と認証エラーを区別し、認証ページの読み込み後にアドレスバーからワンタイム認証コードを取り除きます。
+
+タスクトレイから旧版を終了し、修正版をインストールしてください。以前の認証ページは再読み込みせず、設定画面から新たにログインしてください。認証設定と署名検証用の公開鍵を取得できることを確認しました。アカウントの認証はご本人が行ってください。
+
+**Open Yachiyo は Yachiyo Luna に名称を変更しました。** キャラクターの足元には、Codex の作業状況と残りの利用枠が表示されます。中央をクリックすると使用量パネルが開き、左のボタンで Windows 版 ChatGPT を起動できます。
+
+- **チャット**　チャットと設定画面に同じイラストを採用し、テーマに合わせて背景の明るさを調整しました。履歴にカーソルを合わせ、削除ボタンを押して確認すると、その会話を削除できます。長期記憶、作業ファイル、使用量の記録は残ります。
+- **音声入力**　設定で音声認識を有効にし、Alt+V を押しながら話します。キーを離すと、認識結果を確認・修正してから送信できます。音声読み上げ機能は終了しました。
+- **アカウント**　設定からワンクリックで ChatGPT の認証画面を開けます。DeepSeek の公式接続を保存すると、必要なときに API 残高を確認できます。Claude の利用状況は公式サイトで確認してください。
+
+**インストール**　旧バージョンを終了し、上記の Windows x64 用インストーラーを実行してください。インストーラーは未署名です。画像の接続状態と使用量は撮影時のものです。利用枠を取得できない場合は「—」と表示されます。
 
 ---
 
-## Introduction video available at:
-🎬 Demo Video: <https://www.bilibili.com/video/BV1brPkzFEr4/>
+**SHA-256** · `Yachiyo-Luna-26.12.18-Update-1-x64.exe`
 
-
-🇨🇳 [中文说明](./README.zh.md)
-
-
-
----
-
-## What this project is
-
-`Yachiyo Luna` is an AI runtime and desktop shell designed for production-like agent execution:
-
-- bounded turn loop (ReAct: Reason -> Act -> Observe)
-- explicit tool-calling and memory operations
-- session isolation and file-backed persistence
-- desktop-first interaction (Live2D + streaming bubble)
-
-This is **not** a wrapper around OpenClaw or generic orchestration frameworks.
-
----
-
-## Quick Start
-
-```bash
-npm install
-npm run dev
+```text
+999e91a650c63cfc4eb80dc7e866e2a1a8a7953efaa79b48273cbbfcc2481d2c
 ```
 
-Configure provider at `~/yachiyo/config/providers.yaml`:
-
-- `active_provider`
-- `providers.<name>.base_url`
-- `providers.<name>.model`
-- `providers.<name>.api_key` or `api_key_env`
-
-Provider setup:
-
-- `docs/PROVIDER_CONFIGURATION_GUIDE.md`
-
-
-Health check:
-
-```bash
-curl http://localhost:3000/health
-```
-
-Web UI:
-
-- Chat: `http://localhost:3000/`
-- Provider config: `http://localhost:3000/config.html`
-
-Desktop (Live2D):
-
-```bash
-npm run live2d:import
-npm run desktop:up
-npm run desktop:smoke
-```
-
----
-
-## Windows Installer (EXE)
-
-Build the Windows installer:
-
-```bash
-npm run desktop:dist:win
-```
-
-Installer output:
-
-- `dist/Yachiyo Luna-Setup-<version>-x64.exe`
-
-Install behavior:
-
-- one-click installer with selectable install directory
-- backend + Electron desktop start together from the installed app
-- desktop entry defaults to `apps/desktop-live2d/main/electronMain.js`
-
----
-
-## First-Run Onboarding
-
-Startup routing is now:
-
-1. App launches Desktop Live2D first.
-2. Gateway health is checked (`/health`).
-3. If `llm.has_api_key` is `false`, onboarding opens automatically.
-4. After onboarding saves provider config, onboarding closes and Live2D is shown.
-
-Onboarding covers:
-
-- LLM provider setup
-- persona and skill preferences
-
----
-
-## Core Features
-
-- **Controllable runtime loop** with hard step boundaries
-- **JSON-RPC + queue ingress** (`runtime.run`) decoupled from execution
-- **EventBus tool dispatch** (`tool.call.requested` -> `tool.call.result`)
-- **Streaming message pipeline** (`runtime.start/event/final` pushed to Web/Electron in real time)
-- **Model-callable Live2D controls** with real renderer acknowledgements and per-turn limits
-- **Session persistence** (messages/events/runs)
-- **Long-term memory tools** (`memory_write`, `memory_search`)
-- **Desktop rich rendering** (Markdown/LaTeX/Mermaid, streaming bubbles)
-- **Multimodal image input** with persisted previews
-- **Provider hot config** via YAML + Web UI
-
-Docs:
-
-- Architecture: `docs/ARCHITECTURE.md`
-- Testing: `docs/TESTING.md`
-- Runtime usage cases: `docs/RUNTIME_FEATURE_USAGE_CASES.md`
-- Provider configuration guide: `docs/PROVIDER_CONFIGURATION_GUIDE.md`
-
----
-
-## Why not OpenClaw?
-
-OpenClaw is strong as a multi-channel gateway/orchestration layer.
-`Yachiyo Luna` optimizes a different axis: **runtime controllability**.
-
-| Dimension | OpenClaw (typical strength) | Yachiyo Luna focus |
-|---|---|---|
-| Primary goal | Multi-channel gateway + orchestration | Deterministic runtime core + desktop agent |
-| Execution model | Flexible orchestration | Bounded ReAct cycle with explicit step control |
-| Tool path | Highly extensible | EventBus-decoupled + runtime-auditable |
-| Session behavior | General-purpose | Strong session isolation + explicit memory tools |
-| Product posture | Gateway platform | Native runtime engine |
-
-If your goal is to rapidly expand boundaries and route LLM capabilities like a power strip across many chat platforms and third-party APIs, choose OpenClaw.
-If your goal is to build a complex, client-heavy desktop agent (such as a Live2D assistant), where the LLM must safely drive local asynchronous tasks with strict recovery boundaries, auditable lifecycle, and deterministic behavior, choose Yachiyo Luna.
-
----
-
-## Debuggability (first-class)
-
-The runtime exposes a full-chain debug lane via **SSE**:
-
-- subscribe: `GET /api/debug/events` (or `/debug/stream`)
-- emit custom debug events: `POST /api/debug/emit`
-- toggle debug mode: `PUT /api/debug/mode`
-
-With topic filters, you can trace one request end-to-end:
-
-`web/electron -> gateway ws -> queue -> worker -> loop -> dispatch -> executor -> ws outbound`
-
-Reference:
-
-- `docs/AGENT_SSE_DEBUG_TOOLCHAIN_GUIDE.md`
-- `docs/DEBUG_CHAIN_FLOW_GUIDE.md`
-
----
-
-## Engineering Workflow
-
-Parallel development and integration are handled with branch/worktree discipline and documented merge strategy.
-
-- Branch/worktree collaboration: `docs/BRANCH_COLLABORATION_SPEC.md`
-- Merge strategy: `docs/MERGE_STRATEGY.md`
-- SSE logger MVP plan: `docs/SSE_EXPRESS_LOGGER_MVP_PLAN.md`
-
----
-
-## Development Environment
-
-- Primary development machine: **MacBook Air M4 (macOS)**
-- Current status: **Windows installer flow is available and validated for desktop + onboarding**
-
----
-
-## Testing
-
-```bash
-npm test
-npm run test:ci
-```
-
-CI runs on GitHub Actions (`.github/workflows/ci.yml`).
-
----
-
-## Repo Layout
-
-- `apps/gateway`: HTTP/WebSocket ingress + debug endpoints
-- `apps/runtime`: queue worker, loop, dispatcher, tooling, memory/session
-- `apps/desktop`: desktop shell (Electron + Live2D)
-- `docs/`: architecture/plans/debug/testing
-- `config/`: providers/tools/skills/live2d presets
-
----
-
-## Contributors
-
-- [sdyzjx](https://github.com/sdyzjx) — Creator & Maintainer
-- [wkf16](https://github.com/wkf16) — Maintainer
-
----
-
-## TODO (Near-term)
-
-> Source: GitHub open issues + `PROGRESS_TODO.md` snapshot.
-
-### Open Issues
-
-- [ ] #57 Feature: Integrate macOS Accelerometer
-- [x] #49 fix(tts): Japanese proper noun pronunciation for "八千代"
-- [ ] #46 feat(security/ux): Project Dev Mode + visual file-edit permission negotiation
-- [ ] #35 feat(architecture): unified Heartbeat mechanism
-- [ ] #31 feat(ai-native): session-level dynamic permission model + admin session
-- [ ] #25 feat(agent): add git repository management capability
-- [ ] #23 [Bug] WebUI nickname update not reflected by LLM
-
-### Recent Progress
-
-- [x] Desktop Live2D Phase A replan baseline
-- [x] Phase B chat panel UI
-- [x] Phase C RPC forwarding
-- [x] Phase D model-control tool-calling exposure
-- [x] Phase F session sync + chat panel interaction polish
-- [ ] Phase E stabilization and release hardening (REVIEW)
-- [x] Microphone input and ASR with confirmation before sending
-- [x] Expose Live2D motion/control as model-callable tools
-- [ ] Telegram / NapCat adapters
-- [ ] WebUI privileged fixed-session control dialog
+[上游项目 · Upstream project · ベースプロジェクト](https://github.com/sdyzjx/open-yachiyo/tree/f2c065bd25527c89dea27405b931104c005e462d)
