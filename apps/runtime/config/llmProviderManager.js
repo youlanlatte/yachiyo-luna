@@ -108,7 +108,10 @@ class LlmProviderManager {
     this.cachedReasoner.capabilities = capabilities;
     this.cachedReasoner.usageBus = this.bus;
     this.cachedReasoner.usageProvider = snapshot.active_name;
-    if(provider.auth_mode==='chatgpt_plan') this.cachedReasoner.usageSource='chatgpt_plan';
+    if(provider.auth_mode==='chatgpt_plan') {
+      this.cachedReasoner.usageSource='chatgpt_plan';
+      this.cachedReasoner.fetcher=this.chatgptPlan.fetcher;
+    }
     const preset = listPresets().find(item => item.preset === provider.preset);
     const region = provider.region ?? preset?.default_region;
     if (preset?.endpoints[region] === this.cachedReasoner.baseUrl) {

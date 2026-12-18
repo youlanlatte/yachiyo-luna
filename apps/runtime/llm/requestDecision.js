@@ -17,7 +17,7 @@ async function requestDecision(reasoner, {
       const usage = tracker.startAttempt();
       let response;
       try {
-        response = await fetch(reasoner.baseUrl + path, {
+        response = await (reasoner.fetcher ?? fetch)(reasoner.baseUrl + path, {
           method: 'POST', headers: { ...headers, 'Content-Type': 'application/json' },
           body: JSON.stringify(payload), signal: controller.signal,
           redirect

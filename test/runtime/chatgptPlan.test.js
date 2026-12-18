@@ -102,6 +102,30 @@ test('local OAuth validates callback state, PKCE, signed identity, encrypted res
   assert.equal((await open().status()).status,'disconnected');
 });
 
+test('login separates network 403, key lookup errors and explicit authorization refusal without exposing callback values',async t=>{
+  const {plan,launch}=await fixture(t);
+  const standard=plan.fetcher;
+  for (const [where,body,reason] of [
+    ['/oauth/token','<html>blocked</html>','chatgpt_network_denied'],
+    ['/oauth/token','{"error":"access_denied"}','chatgpt_access_denied'],
+    ['/oauth/token','{"error":{"code":"unsupported_country_region_territory"}}','chatgpt_region_unavailable'],
+    ['/openid-configuration','{"error":"blocked"}','chatgpt_network_denied'],
+    ['/jwks','<html>blocked</html>','chatgpt_network_denied']
+  ]) {
+    plan.fetcher=(url,options)=>url.endsWith(where)?new Response(body,{status:403}):standard(url,options);
+    const {callback}=await launch();
+    const response=await fetch(callback);
+    const page=await response.text();
+    assert.equal(response.status,400);
+    assert.match(page,/history\.replaceState/);
+    assert.match(response.headers.get('content-security-policy'),/default-src 'none'/);
+    assert.equal((await plan.status()).error,reason);
+    assert.doesNotMatch(page,/authorization-fixture|initial-token|blocked/);
+    assert.ok(!page.includes(callback.searchParams.get('state')));
+    assert.equal((await plan.status()).registered,false);
+  }
+});
+
 test('rejects invalid token identity and preserves account binding on reauthorization',async t=>{
   const {plan,launch}=await fixture(t);
   const invalid=await launch({aud:'oaiapp_wrong_client'});

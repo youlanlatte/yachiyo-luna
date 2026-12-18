@@ -39,7 +39,10 @@ async function checkedIdentity(jwt,client,nonce,discovery,request,now) {
         claim.iss!==ISSUER||!aud.includes(client)||((aud.length>1||claim.azp!==undefined)&&claim.azp!==client)||
         !Number.isFinite(claim.exp)||claim.exp*1000<=now||!equal(claim.nonce,nonce)||typeof claim.sub!=='string'||!claim.sub) throw Error();
     return {subject:claim.sub,email:claim.email_verified===true&&typeof claim.email==='string'?claim.email.slice(0,254):null};
-  } catch {throw fail('chatgpt_identity_invalid');}
+  } catch(error) {
+    if (error.message?.startsWith('chatgpt_')) throw error;
+    throw fail('chatgpt_identity_invalid');
+  }
 }
 
 class ChatGptPlan {
@@ -50,12 +53,17 @@ class ChatGptPlan {
     let response;
     try {response=await this.fetcher(url,{...options,redirect:'error',signal:options.signal?
       AbortSignal.any([options.signal,AbortSignal.timeout(12000)]):AbortSignal.timeout(12000)});}
-    catch {throw fail('chatgpt_network_error');}
+    catch(error) {throw fail(error.message==='chatgpt_proxy_error'?'chatgpt_proxy_error':'chatgpt_network_error');}
     if(!response.ok) {
       const detail=await response.json().catch(()=>({}));
-      const code=typeof detail.error==='string'?detail.error:detail.error?.code;
+      const code=typeof detail?.error==='string'?detail.error:detail?.error?.code;
+      if (response.status===403) {
+        if (code==='unsupported_country_region_territory') throw fail('chatgpt_region_unavailable');
+        const metadata = url.startsWith(ISSUER+'/.well-known/');
+        throw fail(metadata || !code ? 'chatgpt_network_denied' : 'chatgpt_access_denied');
+      }
       throw fail(code==='invalid_grant'||response.status===401?'chatgpt_reauthorize':
-        response.status===429?'chatgpt_rate_limited':response.status===403?'chatgpt_ineligible':'chatgpt_request_failed');
+        response.status===429?'chatgpt_rate_limited':'chatgpt_request_failed');
     }
     if(response.status===204)return null;
     return response.json().catch(()=>null);
@@ -150,9 +158,14 @@ class ChatGptPlan {
   }
   async callback(attempt,req,res) {
     const respond=(status,body)=>{
-      res.writeHead(status,{'Content-Type':'text/plain; charset=utf-8','Cache-Control':'no-store','Referrer-Policy':'no-referrer',
+      const nonce=token();
+      res.writeHead(status,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','Referrer-Policy':'no-referrer',
+        'Content-Security-Policy':"default-src 'none'; frame-ancestors 'none'; script-src 'nonce-"+nonce+"'",
         'X-Content-Type-Options':'nosniff','Connection':'close'});
-      res.end(body);
+      // Remove the one-time code and state from the address bar and history.
+      res.end(`<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="color-scheme" content="light dark">
+        <title>Yachiyo Luna · ChatGPT</title><script nonce="${nonce}">history.replaceState(null,'',location.pathname)</script>
+        <main><h2>Yachiyo Luna</h2><p>${body}</p></main></html>`);
     };
     try{
       const url=new URL(req.url,attempt.redirect);
@@ -175,8 +188,18 @@ class ChatGptPlan {
       respond(200,'ChatGPT 登录完成。可以关闭本页并返回八千代。');
       this.finish(attempt);
     } catch(error) {
-      respond(400,'ChatGPT 登录未完成。请返回八千代查看状态。');
-      this.finish(attempt,error.message?.startsWith('chatgpt_')?error.message:'chatgpt_authorization_failed');
+      const reason=error.message?.startsWith('chatgpt_')?error.message:'chatgpt_authorization_failed';
+      const hints={
+        chatgpt_network_denied:'登录服务拒绝了网络请求（403）。请检查系统网络设置后重新授权。',
+        chatgpt_access_denied:'OpenAI 拒绝了授权请求（403）。请检查账号和工作区权限。',
+        chatgpt_region_unavailable:'OpenAI 提示当前地区不支持此服务。',
+        chatgpt_network_error:'连接 OpenAI 登录服务失败，请检查网络后重试。',
+        chatgpt_proxy_error:'无法使用系统网络代理，请检查系统代理设置。',
+        chatgpt_authorization_declined:'未同意本次授权。',
+        chatgpt_reauthorize:'授权已失效，请重新登录。'
+      };
+      respond(400,(hints[reason]||'ChatGPT 登录未完成。')+'请返回八千代的「设置 → 套餐与余额」。');
+      this.finish(attempt,reason);
     }
   }
   exchange(form,signal) {

@@ -255,7 +255,15 @@
     const labels={connected:'已授权使用套餐',disconnected:'尚未登录',authorizing:'等待浏览器授权',
       permission_required:'需要允许使用套餐',unavailable:'桌面安全存储不可用',reauthorize:'需要重新登录'};
     const errors={chatgpt_authorization_declined:'你取消了登录或授权。',chatgpt_authorization_expired:'登录链接已过期。',
-      chatgpt_ineligible:'所选账号或工作区当前无法授权套餐用量。',chatgpt_reauthorize:'授权已失效。请重新登录。',
+      chatgpt_network_denied:'登录服务拒绝了网络请求（403），请检查系统网络设置后重新授权。',
+      chatgpt_access_denied:'OpenAI 拒绝了授权请求（403），请检查账号和工作区权限。',
+      chatgpt_region_unavailable:'OpenAI 提示当前地区不支持此服务。',
+      chatgpt_proxy_error:'无法使用系统代理。请检查网络设置，当前支持 HTTP 和 HTTPS 代理。',
+      chatgpt_metadata_invalid:'未能验证登录服务的配置，请稍后重试。',
+      chatgpt_identity_invalid:'登录身份验证失败，请检查系统时间或重新授权。',
+      chatgpt_token_invalid:'未收到完整的登录凭据，请重新授权。',
+      chatgpt_storage_failed:'无法保存或读取加密登录信息，请检查桌面应用的安全存储。',
+      chatgpt_reauthorize:'授权已失效。请重新登录。',
       chatgpt_storage_unavailable:'请使用支持系统加密的桌面客户端。',chatgpt_network_error:'无法连接 OpenAI，请检查网络。',
       chatgpt_account_mismatch:'登录账号与保存的账号不一致。',chatgpt_plan_unavailable:'当前账号没有套餐调用授权。',
       chatgpt_rate_limited:'请求过于频繁，请稍后再试。'};

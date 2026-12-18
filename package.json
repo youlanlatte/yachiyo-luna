@@ -32,6 +32,7 @@
     "node-sqlite3-wasm": "0.8.58",
     "pixi-live2d-display": "^0.4.0",
     "pixi.js": "^6.5.10",
+    "undici": "6.29.2",
     "uuid": "^11.0.3",
     "ws": "^8.18.0",
     "yaml": "^2.8.2"

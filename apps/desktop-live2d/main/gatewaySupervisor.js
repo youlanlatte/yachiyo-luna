@@ -73,6 +73,15 @@ class GatewaySupervisor {
         signalFailure(Object.assign(new Error('Gateway could not listen on '+this.gatewayHost+':'+this.gatewayPort+' ('+code+')'), { code }));
         return;
       }
+      if (message?.kind==='chatgpt-route' && typeof message.id==='string') {
+        const reply = {kind:'chatgpt-route-result',id:message.id};
+        try {
+          const {resolveDesktopRoute} = require('../../runtime/config/chatgptNetwork');
+          reply.route = await resolveDesktopRoute(message.target,require('electron').session.defaultSession);
+        } catch { reply.error = true; }
+        if (child.connected && this.child===child) child.send(reply,()=>{});
+        return;
+      }
       if (message?.kind==='agent-desktop' && typeof message.id==='string') {
         const reply = { kind:'agent-desktop-result',id:message.id };
         try {

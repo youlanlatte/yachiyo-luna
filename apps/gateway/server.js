@@ -89,7 +89,9 @@ const executor = new ToolExecutor(toolRuntime.registry, { policy: toolRuntime.po
 const providerStore = new ProviderConfigStore();
 const {ChatGptPlan}=require('../runtime/config/chatgptPlan');
 const {registerChatGptPlanApi}=require('./chatgptPlanApi');
-const chatgptPlan=new ChatGptPlan({dir:getRuntimePaths().configDir,codec:providerStore.credentialCodec});
+const {createChatGptFetch}=require('../runtime/config/chatgptNetwork');
+const chatgptPlan=new ChatGptPlan({dir:getRuntimePaths().configDir,codec:providerStore.credentialCodec,
+  fetcher:process.send && process.versions.electron ? createChatGptFetch(process) : fetch});
 registerChatGptPlanApi(app,chatgptPlan,providerStore);
 const llmManager = new LlmProviderManager({ store: providerStore, bus, chatgptPlan });
 const sessionStore = new FileSessionStore();
