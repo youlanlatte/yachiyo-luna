@@ -4,18 +4,17 @@
 
 [简体中文](#zh-cn) · [English](#en) · [日本語](#ja)　｜　[下载 · Download · ダウンロード](https://github.com/youlanlatte/yachiyo-luna/releases/download/v26.12.18-update.1/Yachiyo-Luna-26.12.18-Update-1-x64.exe)
 
-![聊天窗口 · Chat window · チャット画面](docs/previews/26.12.18/chat.png)
+### 界面快照 · Screenshots · スクリーンショット
 
-| 桌面角色 · Desktop companion · デスクトップ | 快捷对话 · Quick chat · ミニチャット |
-| :---: | :---: |
-| <img src="docs/previews/26.12.18/desktop.png" width="192" alt="Live2D and Codex controls"> | <img src="docs/previews/26.12.18/mini.png" width="320" alt="Quick chat with sample messages"> |
-
-<details>
-<summary>设置预览 · Settings preview · 設定画面</summary>
-
-![会话联动 · Session activity · セッション連携](docs/previews/26.12.18/switches.png)
-
-</details>
+<table>
+  <tr>
+    <td rowspan="2" width="56%"><a href="docs/previews/26.12.18/companion.jpg"><img src="docs/previews/26.12.18/companion.jpg" width="100%" alt="桌宠、快捷聊天与 Codex 用量面板 · Desktop companion, quick chat and Codex usage · デスクトップキャラクター、ミニチャット、Codex 使用状況"></a></td>
+    <td width="44%"><a href="docs/previews/26.12.18/chat.jpg"><img src="docs/previews/26.12.18/chat.jpg" width="100%" alt="聊天窗口 · Chat window · チャット画面"></a></td>
+  </tr>
+  <tr>
+    <td><a href="docs/previews/26.12.18/settings.jpg"><img src="docs/previews/26.12.18/settings.jpg" width="100%" alt="模型连接设置 · Model connection settings · モデル接続設定"></a></td>
+  </tr>
+</table>
 
 <a id="zh-cn"></a>
 ## 简体中文
@@ -34,7 +33,7 @@
 - **输入**　在「设置 → 语音输入」启用识别。默认按住 Alt+V 说话，松开后可修改转写文字，确认后发送。本版不再提供语音朗读。
 - **账户**　在「设置 → 套餐与余额」单击打开 ChatGPT 授权页。保存官方 DeepSeek 连接后，可手动查询 API 余额。Claude 订阅用量在其官网查看。
 
-**安装**　退出旧版，下载并运行上方 Windows x64 安装包。安装包未签名。截图来自 Windows Electron 隔离测试，消息和工作阶段为示例，额度未知时显示「—」。
+**安装**　退出旧版，下载并运行上方 Windows x64 安装包。安装包未签名。快照中的连接状态和用量来自截图时的本机环境。额度未知时显示「—」。
 
 <a id="en"></a>
 ## English
@@ -53,7 +52,7 @@ Quit the previous app from the system tray, install the fix and start a new sign
 - **Voice input**　Enable speech recognition in Settings. Hold Alt+V to speak, then review or edit the transcript before sending. This release retires speech output.
 - **Accounts**　Open ChatGPT authorization with one click in Settings. Save an official DeepSeek connection to check your API balance on demand. View Claude subscription usage on the official Claude website.
 
-**Install**　Quit the previous version and run the Windows x64 installer linked above. The installer is unsigned. Screenshots show a Windows Electron test profile with sample messages and activity. A dash means quota data is unavailable.
+**Install**　Quit the previous version and run the Windows x64 installer linked above. The installer is unsigned. The screenshots show connection status and usage at the time of capture. A dash means quota data is unavailable.
 
 <a id="ja"></a>
 ## 日本語
@@ -72,7 +71,7 @@ Quit the previous app from the system tray, install the fix and start a new sign
 - **音声入力**　設定で音声認識を有効にし、Alt+V を押しながら話します。キーを離すと、認識結果を確認・修正してから送信できます。音声読み上げ機能は終了しました。
 - **アカウント**　設定からワンクリックで ChatGPT の認証画面を開けます。DeepSeek の公式接続を保存すると、必要なときに API 残高を確認できます。Claude の利用状況は公式サイトで確認してください。
 
-**インストール**　旧バージョンを終了し、上記の Windows x64 用インストーラーを実行してください。インストーラーは未署名です。画像は Windows 版 Electron のテスト画面で、会話と作業状況は表示例です。利用枠を取得できない場合は「—」と表示されます。
+**インストール**　旧バージョンを終了し、上記の Windows x64 用インストーラーを実行してください。インストーラーは未署名です。画像の接続状態と使用量は撮影時のものです。利用枠を取得できない場合は「—」と表示されます。
 
 ---
 
