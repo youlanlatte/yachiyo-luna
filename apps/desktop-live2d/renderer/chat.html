@@ -24,6 +24,7 @@
         <img src="../../../assets/icon.jpg" alt="" width="28" height="28" draggable="false">
         <strong id="chat-panel-header-title">月见八千代</strong>
         <div id="chat-panel-header-actions">
+          <button id="pocket-toggle" title="日语朗读" type="button">语音</button>
           <button id="generation-stop" type="button" hidden title="停止生成" aria-label="停止生成"><svg viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor"/></svg>停止</button>
           <button id="open-webui" type="button" title="打开完整聊天窗口" aria-label="打开完整聊天窗口"><svg viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-8 8M9 5H5v14h14v-4"/></svg>展开</button>
           <button id="chat-hide" type="button" title="收起对话" aria-label="收起对话"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button>
@@ -52,6 +53,13 @@
         </div>
       </div>
     </div>
+    <div id="pocket-options" popover>
+      <strong>Pocket TTS JP</strong>
+      <p id="pocket-info" role="status"></p>
+      <label><input id="pocket-enable" type="checkbox"> 回复时朗读日语</label>
+      <button type="button" id="pocket-preview">试听</button>
+    </div>
+    <script src="./voiceControls.js"></script>
     <script src="./microphone.js"></script>
     <script src="./chat.js"></script>
   </body>

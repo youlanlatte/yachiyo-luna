@@ -17,7 +17,6 @@
     resizeModeEnabled: false
   };
 
-  let pixiApp = null;
   let live2dModel = null;
   let hideBubbleTimer = null;
   let dragPointerState = null;
@@ -524,24 +523,6 @@
       };
       return true;
     }
-    if (pixiApp?.ticker && typeof pixiApp.ticker.add === 'function') {
-      const tick = () => {
-        if (applyActiveMouthOverrideForCurrentFrame()) {
-          return;
-        }
-        if (shouldApplyDefaultMouthBasePose()) {
-          applyDefaultMouthBasePoseForCurrentFrame();
-        }
-      };
-      pixiApp.ticker.add(tick);
-      mouthOverrideDetachTickerHook = () => {
-        if (pixiApp?.ticker && typeof pixiApp.ticker.remove === 'function') {
-          pixiApp.ticker.remove(tick);
-        }
-      };
-      return true;
-    }
-    return false;
   }
 
   function applyMouthTunerValues(nextValues = {}, { immediate = false, statusMessage = '' } = {}) {
@@ -1110,6 +1091,7 @@
   function isPointInInteractiveUi(clientX, clientY) {
     const interactiveElements = [
       document.getElementById('codex-capsule'),
+      document.getElementById('vrm-missing'),
       mouthTunerToggleElement,
       mouthTunerPanelElement,
       resizeModeCloseElement,
@@ -1452,9 +1434,9 @@
     }
 
     if (hasIndex) {
-      live2dModel.motion(group, index);
+      if(!live2dModel.motion(group,index))throw createRpcError(-32602,'Unknown or busy VRM motion');
     } else {
-      live2dModel.motion(group);
+      if(!live2dModel.motion(group))throw createRpcError(-32602,'Unknown or busy VRM motion');
     }
 
     return {
@@ -1477,7 +1459,7 @@
     setFaceBlendTarget(mapExpressionNameToFaceBlendTarget(name), { replace: true });
 
     if (typeof live2dModel.expression === 'function') {
-      live2dModel.expression(name);
+      if(!live2dModel.expression(name))throw createRpcError(-32602,'Unknown VRM expression');
       return { ok: true, name };
     }
 
@@ -1576,6 +1558,7 @@
     syncChatStateSummary();
     return {
       modelLoaded: state.modelLoaded,
+      speaking: live2dModel?.state.mode==='speak',
       modelName: state.modelName,
       bubbleVisible: state.bubbleVisible,
       chatPanelVisible: state.chatPanelVisible,
@@ -1702,108 +1685,31 @@
     });
   }
 
-  async function initPixi() {
-    const PIXI = window.PIXI;
-    if (!PIXI) {
-      throw new Error('PIXI global is not available');
-    }
-
-    const renderConfig = runtimeUiConfig?.render || {};
-    const resolutionScale = Number(renderConfig.resolutionScale) || 1;
-    const maxDevicePixelRatio = Number(renderConfig.maxDevicePixelRatio) || 2;
-    const antialias = Boolean(renderConfig.antialias);
-    const resolution = Math.max(1, Math.min(maxDevicePixelRatio, (Number(window.devicePixelRatio) || 1) * resolutionScale));
-    const rendererOptions = {
-      transparent: true,
-      resizeTo: stageContainer,
-      antialias,
-      autoDensity: true,
-      resolution,
-      powerPreference: 'high-performance'
-    };
-
-    const supportsAsyncInit = typeof PIXI.Application?.prototype?.init === 'function';
-    const app = supportsAsyncInit
-      ? new PIXI.Application()
-      : new PIXI.Application(rendererOptions);
-
-    if (typeof app.init === 'function') {
-      await app.init({
-        ...rendererOptions,
-        backgroundAlpha: 0
-      });
-    }
-
-    const canvas = app.canvas || app.view;
-    if (!canvas) {
-      throw new Error('PIXI canvas/view is unavailable');
-    }
-
-    stageContainer.appendChild(canvas);
-    pixiApp = app;
-    bindWindowDragGesture(canvas);
-  }
-
-  function resolveLive2dConstructor() {
-    return window.PIXI?.live2d?.Live2DModel
-      || window.Live2DModel
-      || window.PIXI?.Live2DModel
-      || null;
-  }
-
-  async function loadModel(modelRelativePath, modelName) {
-    const Live2DModel = resolveLive2dConstructor();
-    if (!Live2DModel || typeof Live2DModel.from !== 'function') {
-      throw new Error('Live2DModel runtime is unavailable');
-    }
-
-    behavior.modelChanged();
-    state.modelLoaded = false;
-    modelActions.changed();
-    const modelUrl = new URL(modelRelativePath, window.location.href).toString();
-    const previousModel = live2dModel;
+  async function loadModel(config) {
+    const missing=document.getElementById('vrm-missing');
     try {
-      live2dModel = await Live2DModel.from(modelUrl);
-    } catch (error) {
-      state.modelLoaded = Boolean(previousModel);
-      throw error;
+      if(!config.avatarBytes)throw Error(config.avatarError||'missing');
+      const canvas=document.createElement('canvas');
+      stageContainer.append(canvas);
+      live2dModel=await window.createVrmController(config.avatarBytes,canvas);
+      bindWindowDragGesture(canvas);
+      bindModelInteraction();
+      state.modelName=config.modelName;
+      state.modelLoaded=true;
+      modelActions.changed();
+      modelBaseBounds=live2dModel.getLocalBounds();
+      applyAdaptiveLayout();
+      window.addEventListener('resize',scheduleAdaptiveLayout,{passive:true});
+      window.placeCodexCapsule(live2dModel);
+    } catch(error) {
+      state.modelLoaded=false;
+      state.lastError=error.message==='missing'?'missing_vrm':'vrm_load_failed';
+      console.error('[VRM]',state.lastError,error.message);
+      missing.hidden=false;
+      missing.textContent=(state.lastError==='missing_vrm'?'添加 VRM 角色':'VRM 加载失败')+' · 打开模型目录，将授权文件命名为 avatar.vrm 后重启';
+      missing.onclick=()=>bridge.openModels();
+      bindWindowDragGesture(missing);
     }
-    if (previousModel) {
-      pixiApp.stage.removeChild(previousModel);
-      previousModel.destroy();
-    }
-    stableModelScale = null;
-    stableModelPose = null;
-    modelBaseBounds = null;
-    live2dModel.internalModel?.motionManager?.on('motionStart', () => modelActions.releaseMotion());
-    bindModelInteraction();
-
-    pixiApp.stage.addChild(live2dModel);
-    const initialBounds = live2dModel.getLocalBounds?.();
-    if (
-      initialBounds
-      && Number.isFinite(initialBounds.x)
-      && Number.isFinite(initialBounds.y)
-      && Number.isFinite(initialBounds.width)
-      && Number.isFinite(initialBounds.height)
-      && initialBounds.width > 0
-      && initialBounds.height > 0
-    ) {
-      modelBaseBounds = {
-        x: initialBounds.x,
-        y: initialBounds.y,
-        width: initialBounds.width,
-        height: initialBounds.height
-      };
-    }
-    applyAdaptiveLayout();
-    window.addEventListener('resize', scheduleAdaptiveLayout, { passive: true });
-
-    state.modelLoaded = true;
-    state.modelName = modelName || null;
-    resetModelExpressionRaw();
-    resetModelMouthPoseRaw();
-    bindPersistentMouthOverrideHook();
   }
 
   function bindModelInteraction() {
@@ -1938,12 +1844,7 @@
   }
 
   function getStageSize() {
-    const rendererWidth = pixiApp?.renderer?.screen?.width;
-    const rendererHeight = pixiApp?.renderer?.screen?.height;
-    return {
-      width: rendererWidth || window.innerWidth || 640,
-      height: rendererHeight || window.innerHeight || 720
-    };
+    return {width:window.innerWidth||380,height:Math.max(120,(window.innerHeight||600)-48)};
   }
 
   function getResizeModeBaseWindowSize() {
@@ -2246,7 +2147,8 @@
   window.addEventListener('pointerdown', () => { behavior.interaction(); modelActions.yieldToInteraction(); }, { capture:true, passive:true });
   window.addEventListener('pagehide', () => behavior.dispose(), { once:true });
   bridge?.onControlCancelled(id => { modelActions.cancel(id); behavior.cancel(id); });
-  bridge?.onControlPriority(priority => { modelActions.setPriority(priority); behavior.setRecording(priority.recording); });
+  bridge?.onControlPriority(priority => { modelActions.setPriority(priority); behavior.setRecording(priority.recording);
+    if(live2dModel)live2dModel.state.mode=priority.recording?'listen':live2dModel.state.mode==='listen'?'idle':live2dModel.state.mode; });
   bridge?.onBehavior(message => {
     if (Object.hasOwn(message,'visible')) {
       avatarVisible = message.visible;
@@ -2389,9 +2291,8 @@
       initLayoutTuner();
       initDragZoneTuner();
       initChatPanel(runtimeUiConfig?.chat || {});
-      await initPixi();
-      await loadModel(runtimeConfig.modelRelativePath, runtimeConfig.modelName);
-      window.placeCodexCapsule?.(pixiApp);
+      await loadModel(runtimeConfig);
+      window.bindPocketAudio(bridge,()=>live2dModel?.state);
       ensureActionQueuePlayer();
 
       bridge.onInvoke((payload) => {

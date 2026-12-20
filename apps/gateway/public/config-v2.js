@@ -6,7 +6,7 @@ const TABS = [
   { id: 'asr', label: '语音输入', form: 'asr' },
   { id: 'memory', label: '长期记忆', form: 'memory', group: '角色' },
   { id: 'behavior', label: '自主行为', form: 'behavior' },
-  { id: 'modelControl', label: 'Live2D 控制', form: 'modelControl' },
+  { id: 'modelControl', label: 'VRM 3D 控制', form: 'modelControl' },
   { id: 'activity', label: '会话联动', form: 'activity' },
   { id: 'tools', label: '工具权限', group: '高级配置' },
   { id: 'skills', label: '技能配置' },

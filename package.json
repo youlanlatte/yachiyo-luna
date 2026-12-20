@@ -1,6 +1,6 @@
 {
   "name": "yachiyo-luna",
-  "version": "26.12.18",
+  "version": "26.12.20",
   "private": true,
   "main": "apps/desktop-live2d/main/electronMain.js",
   "type": "commonjs",
@@ -21,7 +21,6 @@
     "desktop:install:mac": "bash scripts/install-mac-dev-build.sh",
     "desktop:pack:mac": "electron-builder --mac dmg zip --publish never",
     "desktop:dist:mac": "electron-builder --mac dmg zip --publish never",
-    "live2d:import": "node scripts/live2d-import.js",
     "test": "node --test \"test/**/*.test.js\"",
     "test:ci": "node --test \"test/**/*.test.js\""
   },
@@ -30,8 +29,6 @@
     "dotenv": "^17.3.1",
     "express": "^4.19.2",
     "node-sqlite3-wasm": "0.8.58",
-    "pixi-live2d-display": "^0.4.0",
-    "pixi.js": "^6.5.10",
     "undici": "6.29.2",
     "uuid": "^11.0.3",
     "ws": "^8.18.0",

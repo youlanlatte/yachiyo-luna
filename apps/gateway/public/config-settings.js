@@ -526,7 +526,7 @@
     const { data: { config, revision } } = await context.request(url);
     if (context !== current) return;
     const controls = grid(root);
-    const labels = { enabled: '允许模型控制 Live2D', motion: '允许动作', expression: '允许表情', autonomous: '允许模型根据对话自主调用' };
+    const labels = { enabled: '允许模型控制 VRM 3D 角色', motion: '允许动作', expression: '允许表情', autonomous: '允许模型根据对话自主调用' };
     const toggles = Object.entries(labels).map(([key, label]) => [key, field(controls, label, config[key], null, 'checkbox')]);
     const cooldown = field(controls, '同类动作冷却（毫秒）', config.cooldownMs, null, 'number');
     cooldown.min = '0';
@@ -766,7 +766,7 @@
       await context.save();
       if (current !== context) return;
       await open(context.form, context.rawRequest, context.status);
-      if (current?.form === context.form && current?.save) context.status(context.form === 'activity' ? '已保存。重启桌宠后生效。' : context.form === 'memory' ? '记忆设置已保存。' : context.form === 'behavior' ? '自主行为配置已保存。' : context.form === 'modelControl' ? 'Live2D 控制已保存。' : context.form === 'asr' ? 'ASR 配置已保存。' : '模型连接已保存。');
+      if (current?.form === context.form && current?.save) context.status(context.form === 'activity' ? '已保存。重启桌宠后生效。' : context.form === 'memory' ? '记忆设置已保存。' : context.form === 'behavior' ? '自主行为配置已保存。' : context.form === 'modelControl' ? 'VRM 3D 控制已保存。' : context.form === 'asr' ? 'ASR 配置已保存。' : '模型连接已保存。');
       return true;
     } catch (error) { feedback(context, error); }
     finally { context.saving = false; }

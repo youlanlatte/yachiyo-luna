@@ -530,6 +530,7 @@
   <body>
     <div id="drag-handle"></div>
     <div id="stage"></div>
+    <button hidden id="vrm-missing" style="position:fixed;top:44%;left:10%;width:80%;border:0;border-radius:18px;padding:18px;background:#29243b;color:white;z-index:99;cursor:pointer"></button>
     <nav id="codex-capsule" aria-label="Codex 状态">
       <button id="launch-chatgpt" title="打开 ChatGPT 桌面应用" aria-label="打开 ChatGPT">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 7-5 5 5 5m10-10 5 5-5 5M14 4l-4 16"/></svg>
@@ -650,9 +651,12 @@
       <div id="bubble"></div>
     </div>
 
-    <script src="../../../node_modules/pixi.js/dist/browser/pixi.min.js"></script>
-    <script src="https://cubism.live2d.com/sdk-web/cubismcore/live2dcubismcore.min.js"></script>
-    <script src="../../../node_modules/pixi-live2d-display/dist/cubism4.min.js"></script>
+    <script src="./vrm/avatar-lib.js"></script>
+    <script src="./vrm/gestures.js"></script>
+    <script src="./vrm/timing.js"></script>
+    <script src="./vrm/avatar.js"></script>
+    <script src="./vrm/controller.js"></script>
+    <script src="./vrm/speech.js"></script>
     <script src="../shared/defaultUiConfig.js"></script>
     <script src="./layout.js"></script>
     <script src="./interaction.js"></script>

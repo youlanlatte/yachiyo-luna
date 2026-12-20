@@ -9,7 +9,7 @@ const {
   upsertDesktopLive2dDragZoneOverrides,
   DEFAULT_UI_CONFIG
 } = require('./config');
-const { validateModelAssetDirectory } = require('./modelAssets');
+const { localAvatar } = require('./vrmAssets');
 const { GatewaySupervisor } = require('./gatewaySupervisor');
 const { CHANNEL: OPEN_WEBUI, createWebUiWindow, createWebUiHandler } = require('./webUiWindow');
 const { attachRolePanel } = require('./rolePanel');
@@ -1090,10 +1090,7 @@ async function startDesktopSuite({
     assetRoot: assetRoot || projectRoot || undefined,
     workspaceRoot: workspaceRoot || projectRoot || undefined
   });
-  const modelValidation = validateModelAssetDirectory({
-    modelDir: config.modelDir,
-    modelJsonName: config.modelJsonName
-  });
+  const modelValidation = localAvatar(config.vrmPath);
   const live2dPresetConfig = loadLive2dPresetConfig({
     assetRoot: config.assetRoot,
     env: process.env,
@@ -1117,7 +1114,7 @@ async function startDesktopSuite({
   });
 
   logger.info?.('[desktop-live2d] desktop_up_start', {
-    modelDir: config.modelDir,
+    avatarFormat: "VRM",
     rpcPort: config.rpcPort,
     gatewayExternal: config.gatewayExternal
   });
@@ -2220,7 +2217,8 @@ async function startDesktopSuite({
   }
 
   ipcMain.handle(CHANNELS.getRuntimeConfig, (event) => ({
-    modelRelativePath: config.modelRelativePath,
+    ...(event.sender===avatarWindow.webContents && event.senderFrame?.url===require('node:url').pathToFileURL(avatarPath).href ?
+      {avatarBytes:modelValidation.bytes?.buffer.slice(modelValidation.bytes.byteOffset,modelValidation.bytes.byteOffset+modelValidation.bytes.length),avatarError:modelValidation.error}:{}),
     modelName: modelValidation.modelName,
     gatewayUrl: config.gatewayUrl,
     live2dPresets: live2dPresetConfig,
@@ -2304,6 +2302,12 @@ async function startDesktopSuite({
     openExternal:url=>require('electron').shell.openExternal(url) });
   ipcMain.handle(OPEN_WEBUI, createWebUiHandler(chatContents, chatUrl, webUi));
   const avatarPath = path.join(config.assetRoot, 'apps', 'desktop-live2d', 'renderer', 'index.html');
+  ipcMain.handle('luna:models',event=>{
+    if(event.sender!==avatarWindow.webContents || event.senderFrame?.url!==require('node:url').pathToFileURL(avatarPath).href)return;
+    const dir=path.dirname(config.vrmPath);
+    require('node:fs').mkdirSync(dir,{recursive:true});
+    return require('electron').shell.openPath(dir);
+  });
   const detachRolePanel = attachRolePanel({ avatarWindow, avatarPath, BrowserWindow, screen, ipcMain, gatewayUrl: config.gatewayUrl, webUi, logger });
   const windowResizeListener = createWindowResizeListener({
     window: avatarWindow,
@@ -2364,17 +2368,32 @@ async function startDesktopSuite({
 
   const activity = createActivityReactions({
     config: config.uiConfig?.activity,
-    assets: modelValidation.modelJson.FileReferences,
+    assets: modelValidation.assets,
     apply: params => ipcBridgeRef?.invoke({ method: 'activity.reaction', params }),
     bubble: text => {
       if (bubbleState.visible || streamingState.active || avatarWindow.isDestroyed() || !avatarWindow.isVisible()) return false;
       return showBubble({ text, durationMs: 3500 })?.ok !== false;
     }
   });
+  const voice=require('./pocketVoice').createPocketVoice({
+    home:config.home,
+    sendAudio:value=>{if(!avatarWindow.isDestroyed())avatarWindow.webContents.send('luna:audio',value);},
+    sendStatus:value=>{if(!chatContents.isDestroyed())chatContents.send('luna:voice-status',value);}
+  });
+  ipcMain.handle('luna:pocket',(event,action)=>{
+    if(event.sender!==chatContents || event.senderFrame?.url!==chatUrl || event.senderFrame.parent ||
+      !['preview','toggle','status','stop'].includes(action))throw Error('invalid_voice_request');
+    if(action==='preview' && (micAuthorized||asrRequest))throw Error('microphone_active');
+    return voice.command(action);
+  });
+  function playbackEnded(event,id,ok) {
+    if(event.sender===avatarWindow.webContents && !event.senderFrame?.parent)voice.finished(id,ok===true);
+  }
+  ipcMain.on('luna:audio-ended',playbackEnded);
   let activeTurn;
   ipcMain.on('live2d:chat:stop-turn', stopDesktopTurn);
   function stopDesktopTurn(event) {
-    if (event.sender === chatContents && event.senderFrame?.url === chatUrl && !event.senderFrame?.parent) activeTurn?.abort();
+    if (event.sender === chatContents && event.senderFrame?.url === chatUrl && !event.senderFrame?.parent) {activeTurn?.abort();voice.stop();}
   }
   let criticalUntil = 0;
   let asrRequest;
@@ -2406,6 +2425,7 @@ async function startDesktopSuite({
     try {
       if (action === 'listen') {
         if (!chatWindow.isFocused() || asrRequest) return { ok:false, error:'microphone_unavailable' };
+        voice.stop();
         micAuthorized = true;
         updateAsrState('listening');
         return { ok:true };
@@ -2664,6 +2684,7 @@ async function startDesktopSuite({
       const text = String(payload?.text || '').trim();
       const inputImages = Array.isArray(payload?.input_images) ? payload.input_images : [];
       activeTurn?.abort();
+      voice.stop();
       sendBehavior({ interaction:true });
       const turn = activeTurn = new AbortController();
       interruptAsr();
@@ -2734,7 +2755,14 @@ async function startDesktopSuite({
         input_chars: text.length,
         input_images: inputImages.length
       });
-      void gatewayRuntimeClient.runInput({ input: text, inputImages, signal: turn.signal }).catch((err) => {
+      const {enabled,sequence}=voice.snapshot();
+      const requestedSession=gatewayRuntimeClient.getSessionId();
+      void gatewayRuntimeClient.runInput({input:text,inputImages,signal:turn.signal,pocketJa:enabled}).then(reply=>{
+        if(!enabled || activeTurn!==turn || turn.signal.aborted || micAuthorized || asrRequest ||
+          requestedSession!==gatewayRuntimeClient.getSessionId() || reply?.session_id!==requestedSession ||
+          voice.snapshot().sequence!==sequence || String(reply.state).toUpperCase()!=='DONE')return;
+        voice.speak(reply.output);
+      }).catch((err) => {
         if (turn.signal.aborted) return;
         logger.error?.('[desktop-live2d] gateway runtime input failed', err);
         emitDesktopDebug('chain.electron.run.failed', 'electron main runInput failed', {
@@ -2817,7 +2845,7 @@ async function startDesktopSuite({
     rpcToken: config.rpcToken,
     gatewayUrl: config.gatewayUrl,
     currentSessionId: gatewayRuntimeClient.getSessionId(),
-    modelJsonPath: modelValidation.modelJsonPath,
+    modelJsonPath: config.vrmPath,
     methods: [
       'state.get',
       'param.set',
@@ -2849,6 +2877,9 @@ async function startDesktopSuite({
     activeTurn?.abort();
     if (stopped) return;
     stopped = true;
+    voice.stop();
+    ipcMain.removeHandler('luna:pocket');
+    ipcMain.off('luna:audio-ended',playbackEnded);
 
     ipcMain.removeHandler(CHANNELS.getRuntimeConfig);
     ipcMain.off(CHANNELS.windowDrag, windowDragListener);
@@ -2866,6 +2897,7 @@ async function startDesktopSuite({
     ipcMain.off(CHANNELS.windowInteractivity, avatarWindowInteractivityListener);
     interruptAsr();
     ipcMain.removeHandler('live2d:asr');
+    ipcMain.removeHandler('luna:models');
     ipcMain.off('live2d:chat:stop-turn', stopDesktopTurn);
     chatSession.setPermissionRequestHandler(null);
     chatSession.setPermissionCheckHandler(null);

@@ -21,7 +21,7 @@
     function resources(manager) {
       const motions = Object.entries(manager.definitions).flatMap(([group, entries]) =>
         entries.flatMap((entry, index) => {
-          if (!entry?.File) return [];
+          if (!entry?.File && !entry?.Name) return [];
           const name = motionName(entry);
           return [{ group, name, index }];
         }));

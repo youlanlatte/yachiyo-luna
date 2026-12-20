@@ -190,7 +190,7 @@ class GatewayRuntimeClient {
     }
   }
 
-  async runInput({ input, permissionLevel, inputImages, signal } = {}) {
+  async runInput({ input, permissionLevel, inputImages, signal, pocketJa=false } = {}) {
     const content = String(input || '').trim();
     const normalizedInputImages = normalizeInputImages(inputImages);
     if (!content && normalizedInputImages.length === 0) {
@@ -207,6 +207,7 @@ class GatewayRuntimeClient {
         session_id: this.sessionId
       }
     };
+    if (pocketJa) payload.params.pocket_ja=true;
     if (content) {
       payload.params.input = content;
     }

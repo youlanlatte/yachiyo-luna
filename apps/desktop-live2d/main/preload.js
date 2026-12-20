@@ -24,6 +24,11 @@ const CHANNELS = {
 };
 
 contextBridge.exposeInMainWorld('desktopLive2dBridge', {
+  openModels:()=>ipcRenderer.invoke('luna:models'),
+  pocket:action=>ipcRenderer.invoke('luna:pocket',action),
+  onPocketAudio:fn=>ipcRenderer.on('luna:audio',(_,value)=>fn(value)),
+  onPocketStatus:fn=>ipcRenderer.on('luna:voice-status',(_,value)=>fn(value)),
+  pocketFinished:(id,ok)=>ipcRenderer.send('luna:audio-ended',id,ok),
   openRolePanel: () => ipcRenderer.invoke('live2d:codex-capsule', 'panel'),
   launchChatGPT: () => ipcRenderer.invoke('live2d:codex-capsule', 'launch'),
   onCapsule(handler) {

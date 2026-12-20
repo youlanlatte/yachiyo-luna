@@ -39,7 +39,7 @@
     }
     const schedule = () => {
       clearTimeout(resizeTimer);
-      resizeTimer=setTimeout(()=>app.renderer.once('postrender',place),180);
+      resizeTimer=setTimeout(()=>app.afterFrame(place),180);
     };
     window.addEventListener('resize',schedule);
     schedule();

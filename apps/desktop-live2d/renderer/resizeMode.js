@@ -8,8 +8,8 @@
 
   const DEFAULT_LAYOUT_CONFIG = sharedDefaults?.DEFAULT_LAYOUT_CONFIG || {
     offsetX: 0,
-    offsetY: 95,
-    scaleMultiplier: 1.25
+    offsetY: 0,
+    scaleMultiplier: 1
   };
 
   const SLIDER_CONFIG = Object.freeze({

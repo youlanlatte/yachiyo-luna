@@ -6,8 +6,6 @@ const { getRuntimePaths } = require('../../runtime/skills/runtimePaths');
 
 const {
   PROJECT_ROOT,
-  MODEL_ASSET_RELATIVE_DIR,
-  MODEL_JSON_NAME,
   DESKTOP_CAPTURE_RELATIVE_DIR,
   DEFAULT_RPC_PORT,
   DEFAULT_RENDERER_TIMEOUT_MS
@@ -90,9 +88,8 @@ function resolveDesktopLive2dConfig({
     workspaceRoot: resolvedWorkspaceRoot,
     // Keep the legacy field for existing callers that still treat projectRoot as the asset root.
     projectRoot: resolvedAssetRoot,
-    modelDir: path.join(resolvedAssetRoot, MODEL_ASSET_RELATIVE_DIR),
-    modelJsonName: MODEL_JSON_NAME,
-    modelRelativePath: toPortablePath(path.join('..', '..', '..', MODEL_ASSET_RELATIVE_DIR, MODEL_JSON_NAME)),
+    home:runtimePaths.home,
+    vrmPath:require('./vrmAssets').avatarPath(runtimePaths.home,env),
     runtimeSummaryPath: path.resolve(
       env.DESKTOP_LIVE2D_RUNTIME_SUMMARY_PATH || path.join(runtimePaths.dataDir, 'desktop-live2d', 'runtime-summary.json')
     ),

@@ -318,3 +318,9 @@ svg { width:17px; height:17px; fill:none; stroke:currentColor; stroke-width:1.8;
   background: rgba(255, 100, 100, 0.15);
   border-color: rgba(255, 100, 100, 0.3);
 }
+
+#pocket-options { background:var(--surface); color:var(--ink); border:1px solid var(--line); border-radius:14px; padding:15px; width:min(265px,90vw); box-shadow:0 5px 20px #15122a33; }
+#pocket-info { font-size:12px; color:var(--muted); }
+#pocket-preview { float:right; color:var(--primary); background:var(--bubble); }
+#pocket-toggle { color:var(--primary); white-space:nowrap; }
+#pocket-toggle[data-busy=true] { color:var(--hint); }

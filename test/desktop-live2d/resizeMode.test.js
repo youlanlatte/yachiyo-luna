@@ -209,8 +209,8 @@ test('resize mode controller applies slider changes and persists saved overrides
 
   assert.deepEqual(harness.getRuntimeLayout(), {
     offsetX: 0,
-    offsetY: 95,
-    scaleMultiplier: 1.25
+    offsetY: 0,
+    scaleMultiplier: 1
   });
   assert.equal(harness.elements['layout-tuner-status'].textContent, 'Reset to defaults');
 });

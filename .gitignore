@@ -8,3 +8,13 @@ dist/
 .DS_Store
 coverage/
 data/
+
+# Local VRM and authorized voice material
+private/
+*.vrm
+*.flac
+*.onnx
+*.safetensors
+voice.bin
+*.pcm
+__pycache__/

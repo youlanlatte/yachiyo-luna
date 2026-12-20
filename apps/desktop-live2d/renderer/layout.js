@@ -18,7 +18,7 @@
     minVisibleRatioY: 0.2,
     pivotXRatio: 0.5,
     pivotYRatio: 1,
-    scaleMultiplier: 1.16,
+    scaleMultiplier: 1,
     minScale: 0.04,
     maxScale: 2,
     lockScaleOnResize: true,

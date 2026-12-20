@@ -1027,7 +1027,7 @@ app.put('/api/config/skills/raw', (req, res) => {
 const fsSync = require('node:fs');
 // --- Config v2: desktop-live2d.json ---
 const { activityConfig } = require('../desktop-live2d/main/activityReactions');
-const { MODEL_ASSET_RELATIVE_DIR, MODEL_JSON_NAME } = require('../desktop-live2d/main/constants');
+const { localAvatar,avatarPath } = require('../desktop-live2d/main/vrmAssets');
 
 function protectMemorySession(req,res,next) {
   return memory?.store.isPrivate(req.params.sessionId) ? localConfigOnly(req,res,next) : next();
@@ -1058,11 +1058,7 @@ function readActivityConfig() {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new Error('invalid_desktop_config');
   const activity = activityConfig(raw.activity);
   const revision = require('node:crypto').createHash('sha256').update(JSON.stringify(raw.activity ?? null)).digest('hex');
-  let refs;
-  try {
-    const file = path.resolve(__dirname, '../..', MODEL_ASSET_RELATIVE_DIR, MODEL_JSON_NAME);
-    refs = JSON.parse(fsSync.readFileSync(file, 'utf8')).FileReferences;
-  } catch { /* Model may not have been imported. */ }
+  const refs=localAvatar(avatarPath(runtimePaths.home)).assets;
   const motions = Object.entries(refs?.Motions ?? {}).filter(([, rows]) => Array.isArray(rows) && rows.length).map(([name]) => name);
   const expressions = (Array.isArray(refs?.Expressions) ? refs.Expressions : []).map(row => row?.Name).filter(name => typeof name === 'string');
   return { raw, activity, motions, expressions, revision };

@@ -365,6 +365,7 @@ class RuntimeRpcWorker {
     });
     if (context.signal?.aborted) return;
     const result = await this.runner.run({
+      pocketJa: params.pocket_ja===true,
       sessionId,
       input,
       inputImages,

@@ -1,9 +1,6 @@
 const path = require('node:path');
 
 const PROJECT_ROOT = path.resolve(__dirname, '..', '..', '..');
-const MODEL_ASSET_RELATIVE_DIR = path.join('assets', 'live2d', 'yachiyo-kaguya');
-const MODEL_JSON_NAME = '八千代辉夜姬.model3.json';
-const DEFAULT_IMPORT_SOURCE_DIR = path.resolve(PROJECT_ROOT, '..', '【雪熊企划】八千代辉夜姬');
 const RUNTIME_SUMMARY_RELATIVE_PATH = path.join('data', 'desktop-live2d', 'runtime-summary.json');
 const DESKTOP_CAPTURE_RELATIVE_DIR = path.join('data', 'desktop-live2d', 'captures');
 const BACKUP_ROOT_RELATIVE_PATH = path.join('data', 'backups', 'live2d');
@@ -42,9 +39,6 @@ const RPC_METHODS_V1 = Object.freeze([
 
 module.exports = {
   PROJECT_ROOT,
-  MODEL_ASSET_RELATIVE_DIR,
-  MODEL_JSON_NAME,
-  DEFAULT_IMPORT_SOURCE_DIR,
   RUNTIME_SUMMARY_RELATIVE_PATH,
   DESKTOP_CAPTURE_RELATIVE_DIR,
   BACKUP_ROOT_RELATIVE_PATH,

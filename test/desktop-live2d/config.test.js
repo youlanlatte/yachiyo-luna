@@ -12,15 +12,15 @@ const {
   syncDesktopLive2dMissingDefaults
 } = require('../../apps/desktop-live2d/main/config');
 
-test('resolveDesktopLive2dConfig applies defaults and model relative path', () => {
+test('resolveDesktopLive2dConfig applies defaults and local VRM path', () => {
   const yachiyoHome = fs.mkdtempSync(path.join(os.tmpdir(), 'live2d-home-'));
   const config = resolveDesktopLive2dConfig({ env: { YACHIYO_HOME: yachiyoHome }, assetRoot: yachiyoHome });
 
   assert.equal(config.assetRoot, config.projectRoot);
   assert.equal(config.workspaceRoot, config.projectRoot);
   assert.equal(config.rpcPort, 17373);
-  assert.equal(config.modelJsonName, '八千代辉夜姬.model3.json');
-  assert.ok(config.modelRelativePath.includes('assets/live2d/yachiyo-kaguya/八千代辉夜姬.model3.json'));
+  assert.equal(config.home, yachiyoHome);
+  assert.equal(config.vrmPath, path.join(yachiyoHome,'models','avatar.vrm'));
   assert.ok(config.windowStatePath.endsWith(path.join('desktop-live2d', 'window-state.json')));
   assert.equal(config.desktopCaptureDir, path.join(yachiyoHome, 'data', 'desktop-live2d', 'captures'));
   assert.equal(config.gatewayExternal, false);
@@ -77,7 +77,7 @@ test('resolveDesktopLive2dConfig respects env overrides', () => {
   assert.equal(config.gatewayExternal, true);
   assert.equal(config.desktopCaptureTtlMs, 90000);
   assert.equal(config.desktopCaptureCleanupIntervalMs, 15000);
-  assert.equal(config.modelDir, path.join(yachiyoHome, 'app.asar', 'assets', 'live2d', 'yachiyo-kaguya'));
+  assert.equal(config.vrmPath, path.join(yachiyoHome,'models','avatar.vrm'));
 });
 
 test('resolveDesktopLive2dConfig keeps projectRoot as backward-compatible asset alias', () => {
@@ -90,7 +90,7 @@ test('resolveDesktopLive2dConfig keeps projectRoot as backward-compatible asset 
   assert.equal(config.assetRoot, path.join(yachiyoHome, 'project'));
   assert.equal(config.workspaceRoot, path.join(yachiyoHome, 'project'));
   assert.equal(config.projectRoot, path.join(yachiyoHome, 'project'));
-  assert.equal(config.modelDir, path.join(yachiyoHome, 'project', 'assets', 'live2d', 'yachiyo-kaguya'));
+  assert.equal(config.vrmPath, path.join(yachiyoHome,'models','avatar.vrm'));
 });
 
 test('resolveDesktopLive2dConfig clamps drag zone to stay inside window ratios', () => {

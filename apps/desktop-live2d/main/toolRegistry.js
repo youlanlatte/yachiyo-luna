@@ -148,7 +148,7 @@ const DESKTOP_TOOL_DEFINITIONS = Object.freeze([
   {
     name: 'desktop_model_play_motion',
     method: 'model.motion.play',
-    description: 'Play one Live2D motion group/index.',
+    description: 'Play one VRM motion group/index.',
     input_schema: {
       type: 'object',
       required: ['group'],
@@ -161,7 +161,7 @@ const DESKTOP_TOOL_DEFINITIONS = Object.freeze([
   {
     name: 'desktop_model_set_expression',
     method: 'model.expression.set',
-    description: 'Set one Live2D expression by name.',
+    description: 'Set one VRM expression by name.',
     input_schema: {
       type: 'object',
       required: ['name'],

@@ -318,7 +318,7 @@ class ToolLoopRunner {
     this.maxParallelTools = normalizePositiveInt(maxParallelTools, 3);
   }
 
-  async run({ sessionId, input, inputImages = [], seedMessages = [], runtimeContext = {}, onEvent, signal }) {
+  async run({ sessionId, input, pocketJa=false, inputImages = [], seedMessages = [], runtimeContext = {}, onEvent, signal }) {
     const sm = new RuntimeStateMachine();
     const traceId = uuidv4();
     const runStartedAtMs = Date.now();
@@ -429,6 +429,7 @@ class ToolLoopRunner {
           ].join(' ')
         },
         ...(personaPrompt ? [{ role: 'system', content: personaPrompt }] : []),
+        ...(pocketJa ? [{role:'system',content:'用户已启用本地日语朗读。仅在最终回复首行写【JP】后接一到两句简短、自然、适合朗读的日语（含假名，不超过100字）。下一行按用户的语言给出完整文字回复。第一行不要包含链接、代码、工具参数、隐私信息或内部过程。用户要求原样输出、特定格式或不朗读时，省略日语行。'}] : []),
         ...(skillsPrompt ? [{ role: 'system', content: skillsPrompt }] : []),
         ...(personaToolHint ? [{ role: 'system', content: personaToolHint }] : []),
         ...(desktopCapturePrompt ? [{ role: 'system', content: desktopCapturePrompt }] : []),

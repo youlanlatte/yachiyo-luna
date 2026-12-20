@@ -13,7 +13,7 @@
     // Direct pixel offsets from the anchor point. offsetY is now the simplest
     // way to nudge the model up or down inside the window.
     offsetX: 0,
-    offsetY: 95,
+    offsetY: 0,
 
     // Safety margins kept inside the window after layout.
     // Larger values intentionally leave more empty space around the model.
@@ -34,7 +34,7 @@
 
     // Final multiplier applied on top of the fit scale.
     // This is the direct "make the avatar bigger/smaller" knob.
-    scaleMultiplier: 1.25,
+    scaleMultiplier: 1,
 
     // Hard clamps for auto-fit and resize mode.
     minScale: 0.04,
