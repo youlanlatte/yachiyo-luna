@@ -1,4 +1,16 @@
-# Yachiyo Luna 26.12.20 · VRM 3D + Pocket TTS JP
+# Yachiyo Luna
+
+## Android 0.9.6 · [源码与构建指南](apps/android/README.md)
+
+[Android Studio 工程](apps/android/) · [构建与测试](https://github.com/youlanlatte/yachiyo-luna/actions/workflows/android.yml) · [第三方组件](apps/android/NOTICE.md)
+
+Android 8.0+。支持导入 VRM、语音或文字对话、日中双语字幕、桌面悬浮窗和会话备份。公开构建需自备 VRM，不含专属音色和私人 LLM。
+
+Bring your own VRM. The public Android build excludes the custom voice and language model.
+
+Android 版は VRM をご用意ください。専用音声と非公開の言語モデルは含まれません。
+
+## Windows 26.12.20 · VRM 3D + Pocket TTS JP
 
 **月见八千代 · 月見 るなみ ヤチヨ**　｜　Windows x64
 

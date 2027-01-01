@@ -1,0 +1,5 @@
+* text=auto eol=lf
+*.bat text eol=crlf
+*.jar binary
+*.png binary
+app/src/main/assets/avatar-lib.js -whitespace linguist-vendored

@@ -1,0 +1,19 @@
+<!doctype html>
+<html><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' data: blob:; script-src 'self'; style-src 'unsafe-inline'; worker-src blob:">
+<link rel="icon" href="data:,">
+<style>
+*{-webkit-tap-highlight-color:transparent}
+body{margin:0;overflow:hidden;background:transparent}
+canvas{position:fixed;inset:0;width:100%;height:100%}
+#portrait{position:fixed;left:50%;bottom:0;transform:translateX(-50%);height:100%;width:100%;object-fit:contain;pointer-events:none}
+#portrait[hidden]{display:none}
+</style></head>
+<body>
+<canvas id="hall"></canvas><canvas id="ornament"></canvas>
+<canvas id="wave"></canvas><img id="portrait" hidden alt=""><canvas id="actor"></canvas>
+<script src="gestures.js"></script><script src="timing.js"></script>
+<script src="stage.js"></script>
+</body></html>

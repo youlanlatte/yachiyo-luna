@@ -1,0 +1,62 @@
+// Only checksum-pinned upstream resources go into the public build.
+// Cache outside the checkout, then stage exactly four ASR files.
+import java.security.MessageDigest
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
+
+def overridePath = System.getenv('LUNA_DEPENDENCY_CACHE')
+def cache = overridePath ? new File(overridePath) : new File(gradle.gradleUserHomeDir, 'caches/luna/v1')
+def releases = 'https://github.com/k2-fsa/sherpa-onnx/releases/download/v1.13.3'
+def repo = 'https://repo.maven.apache.org/maven2/com/microsoft/onnxruntime/onnxruntime-android/1.24.3'
+def asr = 'https://huggingface.co/csukuangfj/sherpa-onnx-streaming-zipformer-zh-14M-2023-02-23/resolve/main'
+def pins = [
+    'libs/sherpa-onnx-1.13.3.aar': [releases, '243ad797a3b6e75ebbeaf7a2ab4aec0777e7d71b730685abb762a120940b07b6'],
+    'libs/onnxruntime-android-1.24.3.aar': [repo, '67397e4a970e75617f765d2015ceaf911917e1d822276cfb5792744e8085cbce'],
+    'asr/tokens.txt': [asr, '8b294db9045d6e5f94647f4c1eec1af4da143a75053c399611444b378ff966ac'],
+    'asr/decoder-epoch-99-avg-1.int8.onnx': [asr, '22f123bb8cba9b38974b3df18a3f45e7081f4985ebb2e075d9f21f618c468bbf'],
+    'asr/encoder-epoch-99-avg-1.int8.onnx': [asr, '1c556ea57cec304e55ec4b72e52c1cc098bb01476ed7d90f3de939fe126487b1'],
+    'asr/joiner-epoch-99-avg-1.int8.onnx': [asr, 'a7cf9d82757bdcf786059454495a9ca95e4bd7347f72473fc08d794475c36169']
+]
+def digest = { File f ->
+    def md = MessageDigest.getInstance('SHA-256')
+    f.withInputStream { input ->
+        byte[] buf = new byte[131072]
+        int n
+        while ((n = input.read(buf)) > 0) md.update(buf,0,n)
+    }
+    md.digest().encodeHex().toString()
+}
+def prepare = tasks.register('prepareLunaDependencies') {
+    doLast {
+        pins.each { path, pair ->
+            def file = new File(cache,path)
+            if (file.isFile() && digest(file) == pair[1]) return
+            if (gradle.startParameter.offline) throw new GradleException("Missing or invalid offline file: $file")
+            file.parentFile.mkdirs()
+            def tmp = File.createTempFile('download-', '.part', file.parentFile)
+            try {
+                logger.lifecycle("Fetching $path")
+                def url = new URI(pair[0]+'/'+file.name).toURL()
+                def conn = url.openConnection()
+                conn.connectTimeout = 30000
+                conn.readTimeout = 120000
+                conn.getInputStream().withCloseable { stream ->
+                    tmp.withOutputStream { out -> out << stream }
+                }
+                if (digest(tmp) != pair[1]) throw new GradleException("SHA-256 mismatch: $path")
+                Files.move(tmp.toPath(),file.toPath(),StandardCopyOption.REPLACE_EXISTING)
+            } finally { tmp.delete() }
+        }
+    }
+}
+def outDir = layout.buildDirectory.dir('generated/recognition')
+def recognition = tasks.register('stageRecognition',Sync) {
+    dependsOn prepare
+    from(cache) { include pins.keySet().findAll { it.startsWith('asr/') } }
+    into(outDir)
+}
+android.sourceSets.main.assets.srcDir(outDir)
+tasks.named('preBuild').configure { dependsOn recognition }
+dependencies {
+    implementation files(pins.keySet().findAll { it.endsWith('.aar') }.collect { new File(cache,it) }).builtBy(prepare)
+}

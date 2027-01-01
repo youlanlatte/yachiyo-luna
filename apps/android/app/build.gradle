@@ -1,0 +1,139 @@
+apply plugin: 'com.android.application'
+apply plugin: 'org.jetbrains.kotlin.android'
+apply plugin: 'org.jetbrains.kotlin.plugin.compose'
+apply from: rootProject.file('dependencies.gradle')
+// A local bundle must be explicitly requested. Never search for media.
+def vrm = gradle.startParameter.projectProperties['lunaVrm']
+def bundled = vrm != null
+if (bundled && (System.getenv('CI') || !new File(vrm).isFile() || !vrm.endsWith('.vrm')))
+    throw new GradleException('Expected a local VRM model')
+def resourcePath = gradle.startParameter.projectProperties['lunaResources']
+if (bundled && (!resourcePath || !new File(resourcePath).isAbsolute()))
+    throw new GradleException('Pass -PlunaResources with the absolute path to your local runtime')
+def resourcesDir = bundled ? new File(resourcePath).canonicalFile : null
+if (bundled && resourcesDir.toPath().startsWith(rootProject.projectDir.parentFile.parentFile.canonicalFile.toPath()))
+    throw new GradleException('Keep local resources outside the repository')
+if (bundled) layout.buildDirectory.set(new File(resourcesDir, 'android-build'))
+def haya = bundled ? new File(resourcesDir,'haya-ja.zip') : null
+def voiceNative = bundled ? new File(resourcesDir,'jni') : null
+def voiceEnabled = bundled && gradle.startParameter.projectProperties['lunaExternalHaya'] != 'true'
+if (bundled) {
+    if (!new File(voiceNative,'arm64-v8a/libluna_jtalk.so').isFile()) throw new GradleException('Build HayaKoe Open JTalk first')
+    android.sourceSets.main.jniLibs.srcDir(voiceNative)
+}
+if (voiceEnabled && !haya.isFile()) throw new GradleException('Run tools/pack_haya.py')
+def targetVrm = layout.buildDirectory.dir('generated/vrmAssets')
+def stageVrm = tasks.register('stageVrm', Sync) {
+    if (bundled) {
+        if(voiceEnabled) from(haya)
+        def idleDir=new File(resourcesDir,'idle')
+        def lines=['IdleExtras.kt','VrmStage.kt'].collectMany { name ->
+            def text=file("src/main/java/luna/$name").getText('UTF-8')
+            (text =~ /Greeting\("([^"]+)"/).collect { full, ja -> ja }
+        }
+        def clips=lines.collect { java.security.MessageDigest.getInstance('SHA-256')
+                .digest(it.getBytes('UTF-8')).encodeHex().toString().substring(0,20)+'.wav' }.toSet()
+        from(idleDir) { include clips; into 'idle' }
+        doFirst {
+            if(clips.size()!=120 || clips.any{!new File(idleDir,it).isFile()})
+                throw new GradleException('Run apps/android/tools/bake_haya.py for the 120 local idle clips')
+        }
+        from(new File(vrm)) { rename { 'default.vrm' } }
+        from(new File(resourcesDir,'rest.png'))
+        def manifestFile = new File(resourcesDir,'haya.sha256')
+        if (!manifestFile.isFile()) throw new GradleException('Missing haya.sha256')
+        from(manifestFile)
+    }
+    into(targetVrm)
+}
+android.sourceSets.main.assets.srcDir(targetVrm)
+tasks.named('preBuild').configure { dependsOn(stageVrm) }
+def localModel = gradle.startParameter.projectProperties['lunaModel']
+def localLib = gradle.startParameter.projectProperties['lunaLib']
+// -PlunaMmap=off builds experiment arm B (weights loaded into anonymous heap instead of mmap).
+def mmapOff = gradle.startParameter.projectProperties['lunaMmap'] == 'off'
+// ApkFlinger cannot patch a prior 2+ GiB archive in place (32-bit offsets).
+// Invalidate packaging only, retaining native, Kotlin and asset caches.
+if (localModel && voiceEnabled) {
+    tasks.matching { it.name in ['packageDebug','packageRelease'] }.configureEach {
+        outputs.upToDateWhen { false }
+    }
+}
+def modelLen = localModel ? new File(localModel).length() : 0L
+def modelLabel = localModel ? 'Q5_K_M' : ''
+def modelSha = ''
+if (localModel) {
+    if (!bundled || !localLib || System.getenv('CI') ||
+            !new File(localLib, 'arm64-v8a/libluna_llm.so').isFile() ||
+            !new File(localModel).isAbsolute() || modelLen != 1471811744L)
+        throw new GradleException('Expected the local LiteV3B v25 Q5_K_M model and ARM64 JNI library')
+    def md = java.security.MessageDigest.getInstance('SHA-256')
+    new File(localModel).withInputStream { ins ->
+        def buf = new byte[1 << 20]; int n
+        while ((n = ins.read(buf)) > 0) md.update(buf, 0, n)
+    }
+    modelSha = md.digest().encodeHex().toString()
+    def target = layout.buildDirectory.dir('generated/deviceAssets')
+    def stageDevice = tasks.register('stageDevice', Sync) {
+        from(new File(localModel))
+        into(target)
+        rename { 'lite-v25.gguf' }
+    }
+    android.sourceSets.main.assets.srcDir(target)
+    android.sourceSets.main.jniLibs.srcDir(localLib)
+    tasks.named('preBuild').configure { dependsOn(stageDevice) }
+}
+android {
+    namespace 'luna'
+    compileSdk 35
+    buildToolsVersion '35.0.0'
+    defaultConfig {
+        applicationId 'dev.yachiyo.luna'
+        minSdk 26
+        targetSdk 35
+        versionCode 38
+        buildConfigField 'boolean', 'BUNDLED_LLM', (localModel ? 'true' : 'false')
+        if(bundled) ndk { abiFilters 'arm64-v8a' }
+        buildConfigField 'boolean', 'BUNDLED_HAYA', (voiceEnabled ? 'true' : 'false')
+        buildConfigField 'boolean', 'HAYA_NATIVE', (bundled ? 'true' : 'false')
+        buildConfigField 'boolean', 'BUNDLED_AVATAR', (bundled ? 'true' : 'false')
+        buildConfigField 'boolean', 'MMAP', (!mmapOff ? 'true' : 'false')
+        buildConfigField 'String', 'MODEL_SHA', '"' + modelSha + '"'
+        buildConfigField 'String', 'MODEL_LABEL', '"' + modelLabel + '"'
+        buildConfigField 'long', 'MODEL_LEN', modelLen + 'L'
+        versionName (bundled ? (mmapOff ? '0.9.6-B-nommap' : '0.9.6') : '0.9.6')
+    }
+    // Both pinned AARs contain identical libonnxruntime.so for each ABI.
+    packaging { jniLibs { pickFirsts += ['**/libonnxruntime.so']; excludes += ['**/libsherpa-onnx-c-api.so','**/libsherpa-onnx-cxx-api.so'] } }
+    androidResources { noCompress += ['onnx','zip','vrm','gguf'] }
+    buildFeatures { compose true; buildConfig true }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    kotlinOptions { jvmTarget = '17' }
+}
+dependencies {
+    implementation 'androidx.activity:activity-compose:1.9.3'
+    implementation platform('androidx.compose:compose-bom:2024.10.01')
+    implementation 'androidx.compose.material3:material3'
+    implementation 'androidx.compose.material:material-icons-core'
+    implementation 'androidx.compose.ui:ui'
+    implementation 'androidx.lifecycle:lifecycle-viewmodel-ktx:2.8.7'
+    implementation 'com.squareup.okhttp3:okhttp:4.12.0'
+    testImplementation 'com.squareup.okhttp3:mockwebserver:4.12.0'
+    testImplementation 'junit:junit:4.13.2'
+    testImplementation 'org.json:json:20240303'
+}
+
+
+if(System.getenv('LUNA_HAYA_ORT')){
+    tasks.withType(Test).configureEach {
+        doFirst { classpath = files(new File(System.getenv('LUNA_HAYA_ORT'))) + classpath }
+    }
+}
+if(System.getenv('LUNA_JTALK_LIB')){
+    tasks.withType(Test).configureEach {
+        systemProperty 'luna.jtalk.test',System.getenv('LUNA_JTALK_LIB')
+    }
+}
